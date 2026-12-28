@@ -40,7 +40,7 @@ All students, courses and prices in the pictures are invented.
 
 | Part | Tools |
 |---|---|
-| Web | React 18, TypeScript, Tailwind CSS, Vite, three.js for the sign-in room |
+| Web | React 18, TypeScript, Tailwind CSS, Vite, three.js for the Astra robot |
 | Server | Node, Express, Drizzle ORM |
 | Data | PostgreSQL |
 | Payments | Razorpay, with a demo mode that never charges money |

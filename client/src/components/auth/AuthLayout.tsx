@@ -1,12 +1,10 @@
 import { BRAND } from "@shared/brand";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark, BrandWordmark } from "@/components/brand/BrandMark";
 import { BrandPanel } from "./BrandPanel";
+import StudyRoom from "./StudyRoom";
 
-// three.js is large, so it loads on its own after the form is already usable.
-const StudyRoom = lazy(() => import("./StudyRoom"));
-
-/** Small screens show only the form, so don't download the model there. */
+/** Small screens show only the form, so don't download the room there. */
 function useWide() {
   const [wide, setWide] = useState(false);
   useEffect(() => {
@@ -32,7 +30,7 @@ export function AuthLayout({ mode, tabs, title, subtitle, children }: AuthLayout
 
   return (
     <div className="auth-shell kvl">
-      {wide ? <Suspense fallback={null}><StudyRoom /></Suspense> : null}
+      {wide ? <StudyRoom /> : null}
       <BrandPanel />
       <main className="auth-main">
         <div className={`auth-col ${mode}`}>
