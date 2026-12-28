@@ -22,7 +22,7 @@ Built by **Codewithash27**.
 - Set a paper in three steps, by typing questions or reading them from a PDF or Word file
 - Grade written answers from one queue
 - Manage students and batches, packages and sales
-- Read reports by batch, course, exam and student
+- Read reports by batch, course, exam, quiz and student
 
 | Student dashboard | A lesson |
 |---|---|

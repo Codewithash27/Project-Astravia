@@ -13,6 +13,7 @@ import {
   batchCourses, type BatchCourse, type InsertBatchCourse,
   batchEnrollments, type BatchEnrollment, type InsertBatchEnrollment,
   lessonProgress, type LessonProgress, type InsertLessonProgress,
+  quizAttempts,
   themeTemplates, type ThemeTemplate, type InsertThemeTemplate,
   accessGrants,
   moduleOverrides
@@ -216,6 +217,7 @@ export class DatabaseStorage implements IStorage {
     
     // Delete lesson progress
     await db.delete(lessonProgress).where(eq(lessonProgress.userId, id));
+    await db.delete(quizAttempts).where(eq(quizAttempts.userId, id));
     
     // Delete exam attempts
     await db.delete(examAttempts).where(eq(examAttempts.userId, id));

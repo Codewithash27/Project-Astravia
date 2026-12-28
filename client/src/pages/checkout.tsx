@@ -276,7 +276,7 @@ function AuthBox({ courseCount }: { courseCount: number }) {
       else await done(await apiRequest("POST", "/api/login", { username: login.username.trim().toLowerCase(), password: login.password }));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Something went wrong";
-      setError(kind === "login" && /unauthorized/i.test(msg) ? "Wrong email or password." : msg);
+      setError(msg);
     } finally {
       setBusy(false);
     }

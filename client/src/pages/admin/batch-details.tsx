@@ -11,6 +11,7 @@ import { FactLine } from "@/components/dashboard/fact-line";
 import { ModuleAccessDialog, moduleSummary, type CourseModule, type ModuleMode } from "@/components/courses/module-access-dialog";
 import { BatchPlanDialog } from "@/components/courses/plan-picker";
 import { planLabel, type CourseFeature, type SavedFeatures } from "@shared/plans";
+import { BatchPerformance } from "@/components/batches/batch-performance";
 import EnrollStudentsDialog from "@/components/batches/enroll-students-dialog";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 import {
@@ -31,7 +32,6 @@ import {
   Clock,
   UserMinus,
   Search,
-  BarChart3,
   SlidersHorizontal,
   UserRound,
 } from "lucide-react";
@@ -454,15 +454,7 @@ export default function BatchDetailsPage() {
             </article>
           )
         ) : (
-          <div className="lib-state res-state">
-            <BarChart3 size={34} className="bdt-state-icon" aria-hidden />
-            <h2>
-              Performance coming soon
-            </h2>
-            <p className="lib-state-sub">
-              Metrics will show here as students progress through the linked courses.
-            </p>
-          </div>
+          <BatchPerformance batchId={batchId} />
         )}
 
         <EnrollStudentsDialog

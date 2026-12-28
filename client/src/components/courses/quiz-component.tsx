@@ -29,7 +29,7 @@ export type QuizProgressSnapshot = {
 
 interface QuizComponentProps {
   quizData: QuizData | string;
-  onComplete?: (score: number, totalQuestions: number) => void;
+  onComplete?: (score: number, totalQuestions: number, selectedOptions: number[]) => void;
   mode?: "inline" | "secure";
   timeLimitSeconds?: number;
   allowRetry?: boolean;
@@ -151,7 +151,7 @@ export default function QuizComponent({
 
       setScore(correctAnswers);
       setShowResults(true);
-      onComplete?.(correctAnswers, questions.length);
+      onComplete?.(correctAnswers, questions.length, options);
     },
     [questions, onComplete]
   );

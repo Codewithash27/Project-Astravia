@@ -5,7 +5,9 @@ import { examPhase } from "@shared/exam-window";
 import { registerCourseAssistantRoutes } from "./course-assistant";
 import { registerCertificateRoutes } from "./certificates";
 import { registerPasswordResetRoutes } from "./password-reset";
+import { securityHeaders, unlockLogin } from "./security";
 import { registerPaymentRoutes } from "./payments";
+import { registerQuizAttemptRoutes } from "./quiz-attempts";
 import { moduleGate, registerModuleAccessRoutes } from "./module-access";
 import { requireAnyAi } from "./assistant-limit";
 import { featureGate, notInPlan, registerFeatureRoutes } from "./feature-access";
@@ -46,6 +48,8 @@ function isAdminUser(user: { role?: string } | undefined): boolean {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.use(securityHeaders);
+
   // Serve static files from uploads directory
   const uploadsPath = path.join(process.cwd(), 'uploads');
   app.use('/uploads', express.static(uploadsPath));
@@ -64,6 +68,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerModuleAccessRoutes(app);
   registerFeatureRoutes(app);
   registerPasswordResetRoutes(app);
+  registerQuizAttemptRoutes(app);
 
   // Middleware to check if user is authenticated
   const isAuthenticated = (req: any, res: any, next: any) => {
@@ -225,6 +230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         password: await hashPassword(tempPassword),
         mustChangePassword: true,
       } as any);
+      unlockLogin(target.username);
       res.set("Cache-Control", "no-store");
       res.json({ tempPassword });
     } catch (error) {

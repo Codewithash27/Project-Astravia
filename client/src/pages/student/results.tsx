@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { CapsuleProgress } from "@/components/dashboard/CapsuleProgress";
 import { DashSkeleton, EmptyNote } from "@/components/dashboard/DashboardShell";
@@ -25,9 +25,7 @@ import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSidebar } from "@/hooks/use-sidebar";
 import {
-  getAllQuizScores,
-  getQuizScoresGrouped,
-  type QuizScoreGroup,
+  useQuizScores,
   type QuizScoreRecord,
 } from "@/lib/quiz-attempts";
 import {
@@ -125,27 +123,7 @@ export default function StudentResults() {
   const [selectedAttempt, setSelectedAttempt] = useState<any>(null);
   const [selectedMcq, setSelectedMcq] = useState<QuizScoreRecord | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
-  const [mcqScores, setMcqScores] = useState<QuizScoreRecord[]>([]);
-  const [mcqGroups, setMcqGroups] = useState<QuizScoreGroup[]>([]);
-
-  const refreshMcqScores = useCallback(() => {
-    setMcqScores(getAllQuizScores());
-    setMcqGroups(getQuizScoresGrouped());
-  }, []);
-
-  useEffect(() => {
-    refreshMcqScores();
-    const onFocus = () => refreshMcqScores();
-    const onStorage = (e: StorageEvent) => {
-      if (!e.key || e.key === "lms-quiz-score-history") refreshMcqScores();
-    };
-    window.addEventListener("focus", onFocus);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, [refreshMcqScores]);
+  const { scores: mcqScores, groups: mcqGroups, isLoading: isLoadingMcq, isError: mcqFailed } = useQuizScores();
 
   const { data: examAttempts = [], isLoading: isLoadingAttempts } = useQuery({
     queryKey: ["/api/exam-attempts/user"],
@@ -261,9 +239,8 @@ export default function StudentResults() {
     else scoreDistribution[3].value++;
   });
 
-  const progressData = [...mcqScores]
-    .slice(0, 10)
-    .reverse()
+  const progressData = mcqScores
+    .slice(-10)
     .map((r) => ({
       name: r.lessonTitle.substring(0, 14),
       score: r.percent,
@@ -352,7 +329,17 @@ export default function StudentResults() {
 
         {/* ——— MCQ Scores ——— */}
         {activeTab === "mcq" &&
-          (filteredMcqGroups.length === 0 ? (
+          (isLoadingMcq ? (
+            <div className="res-list">
+              <DashSkeleton />
+              <DashSkeleton />
+            </div>
+          ) : mcqFailed ? (
+            <div className="lib-state res-state">
+              <h2>Could not load your scores</h2>
+              <p className="lib-state-sub">Your scores are safe. Refresh the page to try again.</p>
+            </div>
+          ) : filteredMcqGroups.length === 0 ? (
             <div className="lib-state res-state">
               <h2>
                 {mcqGroups.length === 0 ? (

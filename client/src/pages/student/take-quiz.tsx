@@ -12,10 +12,8 @@ import {
   saveQuizDraft,
   type QuizDraft,
 } from "@/lib/quiz-draft";
-import {
-  getQuizAttempts,
-  recordQuizScore,
-} from "@/lib/quiz-attempts";
+import { QUIZ_SCORES_KEY, useQuizScores } from "@/lib/quiz-attempts";
+import { ToastAction } from "@/components/ui/toast";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -37,7 +35,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { parseLessonQuizData } from "@/lib/course-quiz-data";
+import { parseLessonQuizData } from "@shared/course-quiz-data";
 
 type Lesson = {
   id: number;
@@ -69,11 +67,13 @@ export default function StudentTakeQuiz() {
   const [exitOpen, setExitOpen] = useState(false);
   const [draft, setDraft] = useState<QuizDraft | null>(null);
   const [draftChecked, setDraftChecked] = useState(false);
-  const [attemptsCompleted, setAttemptsCompleted] = useState(0);
   const [attemptSession, setAttemptSession] = useState(0);
   const [justSubmittedAttempt, setJustSubmittedAttempt] = useState(0);
 
   const latestProgress = useRef<QuizProgressSnapshot | null>(null);
+
+  const { scores, isLoading: loadingScores } = useQuizScores();
+  const attemptsCompleted = scores.filter((s) => s.lessonId === lessonId).length;
 
   const { data: lessons = [], isLoading: loadingLessons } = useQuery<Lesson[]>({
     queryKey: [`/api/modules/${moduleId}/lessons`],
@@ -102,7 +102,7 @@ export default function StudentTakeQuiz() {
     return minutes * 60;
   }, [lesson]);
 
-  // Load draft + attempt count once ids are ready
+  // Load the saved draft once ids are ready
   useEffect(() => {
     if (!courseId || !moduleId || !lessonId) return;
     const existing = loadQuizDraft(courseId, moduleId, lessonId);
@@ -110,7 +110,6 @@ export default function StudentTakeQuiz() {
     if (existing) {
       setViolations(existing.violations || 0);
     }
-    setAttemptsCompleted(getQuizAttempts(courseId, moduleId, lessonId));
     setDraftChecked(true);
   }, [courseId, moduleId, lessonId]);
 
@@ -118,19 +117,42 @@ export default function StudentTakeQuiz() {
   const currentAttemptNumber = attemptsCompleted + 1;
   const activeTimeLimit = draft?.timeLeftSeconds ?? fullTimeLimitSeconds;
 
-  const progressMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/lesson-progress", {
-        lessonId,
-        moduleId,
-        courseId,
-        completed: true,
-      });
+  /** Saves the try, then marks the lesson done. The draft stays until both are safe on the server. */
+  const saveMutation = useMutation({
+    mutationFn: async (submit: { answers: number[]; submitKey: string }) => {
+      const res = await apiRequest("POST", "/api/quiz-attempts", { lessonId, ...submit });
+      const saved: { score: number; total: number; percent: number; attemptNumber: number } = await res.json();
+      await apiRequest("POST", "/api/lesson-progress", { lessonId, moduleId, courseId, completed: true });
+      return saved;
     },
-    onSuccess: () => {
+    onSuccess: ({ score, total, percent, attemptNumber }) => {
+      clearQuizDraft(courseId, moduleId, lessonId);
+      queryClient.invalidateQueries({ queryKey: [QUIZ_SCORES_KEY] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/user"] });
       queryClient.invalidateQueries({ queryKey: [`/api/course-progress/${courseId}`] });
+      toast({
+        title: "Test submitted",
+        description:
+          attemptNumber === 1
+            ? `You scored ${score}/${total} (${percent}%).`
+            : `Attempt ${attemptNumber}: you scored ${score}/${total} (${percent}%).`,
+      });
     },
+    onError: (error: Error, submit) =>
+      toast({
+        title: "Your score is not saved yet",
+        description:
+          error instanceof TypeError
+            ? "There is no connection right now. Keep this page open and try again."
+            : error.message,
+        variant: "destructive",
+        duration: Infinity,
+        action: (
+          <ToastAction altText="Try saving again" onClick={() => saveMutation.mutate(submit)}>
+            Try again
+          </ToastAction>
+        ),
+      }),
   });
 
   const persistProgress = useCallback(
@@ -153,53 +175,14 @@ export default function StudentTakeQuiz() {
   );
 
   const markTaken = useCallback(
-    (score: number, total: number) => {
+    (_score: number, _total: number, answers: number[]) => {
       if (submitted) return;
       setSubmitted(true);
-      clearQuizDraft(courseId, moduleId, lessonId);
       setDraft(null);
-      const recorded = recordQuizScore({
-        courseId,
-        moduleId,
-        lessonId,
-        lessonTitle: lesson?.title || "MCQ Test",
-        courseTitle: course?.title || "Course",
-        score,
-        total,
-      });
-      const attemptNum = recorded.attemptNumber;
-      setAttemptsCompleted(attemptNum);
-      setJustSubmittedAttempt(attemptNum);
-      progressMutation.mutate(undefined, {
-        onSuccess: () => {
-          const pct = recorded.percent;
-          toast({
-            title: "Test submitted",
-            description:
-              attemptNum === 1
-                ? `You scored ${score}/${total} (${pct}%).`
-                : `Attempt ${attemptNum}: you scored ${score}/${total} (${pct}%).`,
-          });
-        },
-        onError: () => {
-          toast({
-            title: "Could not save progress",
-            description: "Your answers were scored locally, but progress may not have saved.",
-            variant: "destructive",
-          });
-        },
-      });
+      setJustSubmittedAttempt(attemptsCompleted + 1);
+      saveMutation.mutate({ answers, submitKey: `${Date.now()}-${Math.random().toString(36).slice(2)}` });
     },
-    [
-      submitted,
-      progressMutation,
-      toast,
-      courseId,
-      moduleId,
-      lessonId,
-      lesson?.title,
-      course?.title,
-    ]
+    [submitted, attemptsCompleted, saveMutation]
   );
 
   const handleRetake = useCallback(() => {
@@ -313,7 +296,7 @@ export default function StudentTakeQuiz() {
     </div>
   );
 
-  if (loadingLessons || !draftChecked) {
+  if (loadingLessons || loadingScores || !draftChecked) {
     return (
       <div className="tex tex-center">
         <div className="tex-spinner" aria-label="Loading quiz" />

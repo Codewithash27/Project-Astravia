@@ -30,8 +30,8 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { hasQuizDraft, loadQuizDraft } from "@/lib/quiz-draft";
-import { getQuizAttempts } from "@/lib/quiz-attempts";
-import { parseLessonQuizData } from "@/lib/course-quiz-data";
+import { useQuizScores } from "@/lib/quiz-attempts";
+import { parseLessonQuizData } from "@shared/course-quiz-data";
 
 /** Pull a usable http(s) URL out of lesson content (plain text or light HTML). */
 function extractLessonUrl(content: string | null | undefined): string | null {
@@ -58,6 +58,7 @@ export default function StudentCourseDetails() {
   const courseId = parseInt(location.split("/").pop() || "0");
   
   const now = useNow();
+  const { scores: quizScores } = useQuizScores();
 
   // Fetch course data
   const { data: course, isLoading: isLoadingCourse } = useQuery({
@@ -551,7 +552,7 @@ export default function StudentCourseDetails() {
                       <PlayerFrame kind="quiz">
                         {(() => {
                           const hasDraft = !!activeModuleId && hasQuizDraft(courseId, activeModuleId, activeLesson.id);
-                          const attempts = activeModuleId ? getQuizAttempts(courseId, activeModuleId, activeLesson.id) : 0;
+                          const attempts = quizScores.filter((s) => s.lessonId === activeLesson.id).length;
                           void draftTick;
                           const ctaLabel = hasDraft ? "Continue Test" : attempts > 0 ? "Retake Test" : "Start Test";
                           const draft = activeModuleId && loadQuizDraft(courseId, activeModuleId, activeLesson.id);

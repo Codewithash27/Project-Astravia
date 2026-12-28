@@ -398,6 +398,23 @@ export const insertLessonProgressSchema = createInsertSchema(lessonProgress).pic
 });
 
 export type InsertLessonProgress = z.infer<typeof insertLessonProgressSchema>;
+
+/** One submitted try at a lesson quiz. The score is worked out on the server (server/quiz-attempts.ts). */
+export const quizAttempts = pgTable("quiz_attempts", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  lessonId: integer("lesson_id").notNull(),
+  /** Picked option id per question, in question order; -1 = not answered. */
+  answers: jsonb("answers").$type<number[]>().notNull(),
+  score: integer("score").notNull(),
+  total: integer("total").notNull(),
+  /** Made by the browser for each submit, so sending the same submit twice saves it once. */
+  submitKey: text("submit_key").notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  submitUnique: uniqueIndex("quiz_attempts_user_submit_uidx").on(t.userId, t.submitKey),
+  lessonIdx: index("quiz_attempts_lesson_idx").on(t.lessonId),
+}));
 export type LessonProgress = typeof lessonProgress.$inferSelect;
 
 // Certificates: one per student per course. Name and title are copied in at

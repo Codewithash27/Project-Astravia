@@ -269,6 +269,14 @@ const DOCKER_QUIZ = [
   { q: "Which command lists running containers?", options: ["docker ls", "docker ps", "docker show", "docker top"], correct: 1 },
 ];
 
+const FLEXBOX_QUIZ = [
+  { q: "Which property lines items up along the main axis?", options: ["align-items", "justify-content", "flex-wrap", "order"], correct: 1 },
+  { q: "Which layout is made for rows and columns together?", options: ["Grid", "Float", "Inline", "Flexbox"], correct: 0 },
+  { q: "Which element holds the main content of a page?", options: ["section", "div", "main", "body"], correct: 2 },
+  { q: "What adds space between flex items?", options: ["margin-auto", "spacing", "gutter", "gap"], correct: 3 },
+  { q: "Which tag labels a form field?", options: ["label", "title", "legend", "span"], correct: 0 },
+];
+
 async function seed(password: string) {
   const [tenant] = await db.insert(t.tenants).values({ name: "Astralis", subdomain: "demo" }).returning();
   const tenantId = tenant.id;
@@ -425,6 +433,33 @@ async function seed(password: string) {
     }
   }
 
+  // Lesson quizzes: optional, so they do not change anyone's course progress. A few students try twice.
+  const quizzes: [string, number, typeof PYTHON_QUIZ][] = [["HTML and CSS quiz", 0, FLEXBOX_QUIZ], ["Python quick quiz", 1, PYTHON_QUIZ]];
+  for (const [title, course, list] of quizzes) {
+    const questions = list.map((x, i) => ({
+      id: i + 1, text: x.q, options: x.options.map((text, n) => ({ id: n + 1, text, isCorrect: n === x.correct })),
+    }));
+    const [lesson] = await db
+      .insert(t.lessons)
+      .values({
+        title, content: "", contentType: "quiz", moduleId: courses[course].lessons[0].moduleId, order: 9, duration: 10,
+        isRequired: false, quizData: { questions },
+      })
+      .returning();
+    await db.update(t.courses).set({ lessonCount: sql`${t.courses.lessonCount} + 1` }).where(sql`${t.courses.id} = ${courses[course].id}`);
+    for (let i = course; i < students.length - 2; i += 2) {
+      const tries = i % 3 === 0 ? 2 : 1;
+      for (let n = 0; n < tries; n++) {
+        const picked = list.map((x) => (random() < 0.55 + n * 0.3 ? x.correct : (x.correct + 1) % 4));
+        await db.insert(t.quizAttempts).values({
+          userId: students[i].id, lessonId: lesson.id, answers: picked.map((p) => p + 1), total: list.length,
+          score: list.filter((x, k) => x.correct === picked[k]).length, submitKey: `demo-${lesson.id}-${n}`,
+          completedAt: ago(8 - n * 3, between(0, 9)),
+        });
+      }
+    }
+  }
+
   const prices: [number, string, number, number][] = [
     [0, "full-stack-web-development", 4999, 7999], [1, "python-for-data-analysis", 1499, 2499],
     [2, "ui-ux-design-foundations", 999, 1999], [3, "cloud-and-devops-basics", 4999, 6999],
@@ -451,7 +486,7 @@ async function main() {
   if (process.argv.includes("--reset")) {
     await db.execute(sql`
       truncate tenants, users, password_reset_tokens, courses, modules, lessons, enrollments, access_grants, module_overrides,
-        exams, questions, exam_attempts, activity_logs, lesson_progress, certificates, batches, batch_courses,
+        exams, questions, exam_attempts, activity_logs, lesson_progress, quiz_attempts, certificates, batches, batch_courses,
         batch_enrollments, theme_templates, packages, package_courses, orders, assistant_usage, session restart identity`);
   } else if (Number(rows[0].n) > 0) {
     throw new Error("Refused: this database already has users. Add --reset to delete everything first.");

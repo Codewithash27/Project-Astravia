@@ -6,6 +6,7 @@ import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { DashSkeleton } from "@/components/dashboard/DashboardShell";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import {
   BarChart3,
@@ -181,6 +182,127 @@ function Meter({ value }: { value: number }) {
   );
 }
 
+type QuizReport = {
+  attempts: number;
+  students: number;
+  average: number | null;
+  spread: number[];
+  quizzes: {
+    id: number;
+    title: string;
+    courseTitle: string;
+    students: number;
+    attempts: number;
+    average: number | null;
+    firstTry: number | null;
+    bestTry: number | null;
+  }[];
+};
+
+const SCORE_BANDS = [
+  { name: "0–49%", color: INK.rose },
+  { name: "50–69%", color: INK.amber },
+  { name: "70–89%", color: INK.violet },
+  { name: "90–100%", color: INK.lime },
+];
+
+function QuizReportTab() {
+  const { data, isLoading, isError } = useQuery<QuizReport>({ queryKey: ["/api/admin/quiz-report"] });
+
+  if (isLoading) return <DashSkeleton tall />;
+  if (isError || !data) {
+    return (
+      <div className="lib-state res-state">
+        <h2>Could not load quiz scores</h2>
+        <p className="lib-state-sub">Use the refresh button at the top to try again.</p>
+      </div>
+    );
+  }
+  if (data.quizzes.length === 0) {
+    return (
+      <div className="lib-state res-state">
+        <h2>No quizzes yet</h2>
+        <p className="lib-state-sub">Add a quiz lesson to a course. Scores show here once students take it.</p>
+      </div>
+    );
+  }
+
+  const spread = SCORE_BANDS.map((band, i) => ({ ...band, attempts: data.spread[i] }));
+  const tries = data.quizzes
+    .filter((q) => q.attempts > 0)
+    .slice(0, 8)
+    .map((q, i) => ({ name: `${i + 1}. ${q.title.length > 18 ? `${q.title.slice(0, 16)}…` : q.title}`, firstTry: q.firstTry, bestTry: q.bestTry }));
+
+  return (
+    <>
+      <div className="rpt-minis">
+        <MiniStat label="Average score" value={data.average === null ? "None" : `${data.average}%`} tone="lime" />
+        <MiniStat label="Attempts" value={data.attempts} tone="violet" />
+        <MiniStat label="Students who took one" value={data.students} tone="cyan" />
+      </div>
+
+      {data.attempts > 0 ? (
+        <div className="rpt-grid">
+          <ChartCard title="Score" accent="spread" sub="How many attempts landed in each range.">
+            <div className="res-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={spread}>
+                  <CartesianGrid stroke={INK.grid} vertical={false} />
+                  <XAxis dataKey="name" tick={axisTick} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} width={32} tick={axisTick} axisLine={false} tickLine={false} />
+                  <Tooltip {...tooltipStyle} />
+                  <Bar dataKey="attempts" name="Attempts" radius={[8, 8, 0, 0]} maxBarSize={48}>
+                    {spread.map((band) => (
+                      <Cell key={band.name} fill={band.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+
+          <ChartCard title="First try" accent="vs best try" sub="Shows whether retaking a quiz helps.">
+            <div className="res-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={tries}>
+                  <CartesianGrid stroke={INK.grid} vertical={false} />
+                  <XAxis dataKey="name" tick={axisTick} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 100]} width={36} tick={axisTick} axisLine={false} tickLine={false} />
+                  <Tooltip {...tooltipStyle} />
+                  <Legend wrapperStyle={legendStyle} />
+                  <Bar dataKey="firstTry" name="First try %" fill={INK.slate} radius={[8, 8, 0, 0]} maxBarSize={36} />
+                  <Bar dataKey="bestTry" name="Best try %" fill={INK.lime} radius={[8, 8, 0, 0]} maxBarSize={36} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartCard>
+        </div>
+      ) : null}
+
+      <ChartCard title="Quiz" accent="breakdown" sub="Average score over all attempts.">
+        <ul className="rpt-list">
+          {data.quizzes.map((q, i) => (
+            <li key={q.id}>
+              <span className={cn("bat-avatar", `t${i % 4}`)}>{i + 1}</span>
+              <div className="rpt-list-copy">
+                <strong>{q.title}</strong>
+                <small>
+                  {q.courseTitle} · {q.students} {q.students === 1 ? "student" : "students"} · {q.attempts}{" "}
+                  {q.attempts === 1 ? "attempt" : "attempts"}
+                </small>
+              </div>
+              <div className="rpt-list-meter">
+                <b>{q.average === null ? "Not taken" : `${q.average}%`}</b>
+                <Meter value={q.average ?? 0} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </ChartCard>
+    </>
+  );
+}
+
 export default function AdminReports() {
   const [activeTab, setActiveTab] = useState("overview");
   const [dateRange, setDateRange] = useState("7d");
@@ -265,7 +387,7 @@ export default function AdminReports() {
   );
 
   const handleRefresh = async () => {
-    await refetch();
+    await Promise.all([refetch(), queryClient.invalidateQueries({ queryKey: ["/api/admin/quiz-report"] })]);
     toast({
       title: "Reports refreshed",
       description: "Analytics data has been updated.",
@@ -715,19 +837,7 @@ export default function AdminReports() {
               </>
             )}
 
-            {/* MCQ — coming soon */}
-            {activeTab === "mcq" && (
-              <div className="lib-state res-state">
-                <HelpCircle size={34} className="bdt-state-icon" aria-hidden />
-                <h2>
-                  MCQ analytics coming soon
-                </h2>
-                <p className="lib-state-sub">
-                  Lesson quiz (MCQ) scores are saved only on each student's device today, so the server can't chart
-                  them yet. Once quiz attempts are stored in the database, this tab will show comparison visuals.
-                </p>
-              </div>
-            )}
+            {activeTab === "mcq" && <QuizReportTab />}
           </>
         )}
       </div>

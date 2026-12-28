@@ -9,6 +9,7 @@ import path from "path";
 import fs from "fs";
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
+import { limitLogin, loginWorked } from "./security";
 
 // Set up storage for profile photos
 const profilePhotoDir = path.join(process.cwd(), 'uploads', 'profiles');
@@ -25,7 +26,8 @@ const profilePhotoStorage = multer.diskStorage({
   },
   filename: (_req, file, cb) => {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const ext = path.extname(file.originalname);
+    // From the checked type, not the sent name, so nothing can be saved as .html
+    const ext = file.mimetype === 'image/png' ? '.png' : '.jpg';
     cb(null, `profile-${uniqueSuffix}${ext}`);
   }
 });
@@ -77,6 +79,9 @@ async function comparePasswords(supplied: string, stored: string) {
 }
 
 export function setupAuth(app: Express) {
+  if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) {
+    throw new Error("SESSION_SECRET must be set in production. Without it anyone could forge a login.");
+  }
   const sessionSettings: session.SessionOptions = {
     secret: process.env.SESSION_SECRET || "lms-session-secret",
     resave: false,
@@ -85,6 +90,7 @@ export function setupAuth(app: Express) {
     cookie: {
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
       secure: process.env.NODE_ENV === "production",
+      sameSite: "lax", // other sites cannot send requests as the signed-in user
     }
   };
 
@@ -95,11 +101,11 @@ export function setupAuth(app: Express) {
 
   passport.use(
     new LocalStrategy(async (username, password, done) => {
-      const user = await storage.getUserByUsername(username);
-      if (!user || !(await comparePasswords(password, user.password))) {
-        return done(null, false);
-      } else {
-        return done(null, user);
+      try {
+        const user = await storage.getUserByUsername(username);
+        done(null, user && (await comparePasswords(password, user.password)) ? user : false);
+      } catch (error) {
+        done(error);
       }
     }),
   );
@@ -119,7 +125,6 @@ export function setupAuth(app: Express) {
         firstName, 
         lastName, 
         email, 
-        role, 
         tenantId,
         mobileNumber,
         gender,
@@ -143,13 +148,8 @@ export function setupAuth(app: Express) {
       // Check if this is the first user in the system
       const userCount = await storage.getUserCount();
       
-      // If this is the first user, make them an admin
-      let userRole = "student";
-      if (userCount === 0) {
-        userRole = "admin";
-      } else if (role) {
-        userRole = role;
-      }
+      // The first user is the admin; everyone else signs up as a student, whatever the request asks for
+      const userRole = userCount === 0 ? "admin" : "student";
       
       // Validate if tenant exists
       const tenant = await storage.getTenant(tenantId);
@@ -193,10 +193,18 @@ export function setupAuth(app: Express) {
     }
   });
 
-  app.post("/api/login", passport.authenticate("local"), (req, res) => {
-    // Don't send password to client
-    const { password, ...userWithoutPassword } = req.user as SelectUser;
-    res.status(200).json(userWithoutPassword);
+  app.post("/api/login", limitLogin, (req, res, next) => {
+    passport.authenticate("local", (error: unknown, user: SelectUser | false) => {
+      if (error) return next(error);
+      if (!user) return res.status(401).json({ message: "Invalid username or password. Please try again." });
+      loginWorked(req);
+      req.login(user, (loginError) => {
+        if (loginError) return next(loginError);
+        // Don't send password to client
+        const { password, ...userWithoutPassword } = user;
+        res.status(200).json(userWithoutPassword);
+      });
+    })(req, res, next);
   });
 
   app.post("/api/logout", (req, res, next) => {
@@ -266,19 +274,4 @@ export function setupAuth(app: Express) {
       res.status(500).json({ message: "Failed to update profile photo" });
     }
   });
-  
-  // Serve profile photos
-  app.get("/uploads/:folder/:filename", (req, res) => {
-    const folder = req.params.folder;
-    const filename = req.params.filename;
-    const filePath = path.join(process.cwd(), 'uploads', folder, filename);
-    
-    // Check if file exists
-    if (fs.existsSync(filePath)) {
-      res.sendFile(filePath);
-    } else {
-      res.status(404).send('File not found');
-    }
-  });
-
 }

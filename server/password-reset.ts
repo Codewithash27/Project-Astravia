@@ -14,6 +14,7 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "./db";
 import { passwordResetTokens, users, type User } from "@shared/schema";
 import { hashPassword } from "./auth";
+import { unlockLogin } from "./security";
 import { mailMode, passwordResetEmail, sendMail } from "./mailer";
 
 const LINK_MINUTES = 30;
@@ -42,7 +43,7 @@ function appUrl(req: Request) {
 async function findUsable(token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   const [row] = await db
-    .select({ id: passwordResetTokens.id, userId: passwordResetTokens.userId, firstName: users.firstName })
+    .select({ id: passwordResetTokens.id, userId: passwordResetTokens.userId, firstName: users.firstName, username: users.username })
     .from(passwordResetTokens)
     .innerJoin(users, eq(users.id, passwordResetTokens.userId))
     .where(
@@ -143,6 +144,7 @@ export function registerPasswordResetRoutes(app: Express) {
           .set({ usedAt: new Date() })
           .where(and(eq(passwordResetTokens.userId, row.userId), isNull(passwordResetTokens.usedAt)));
       });
+      unlockLogin(row.username);
       res.json({ message: "Password updated. You can sign in now." });
     } catch (error) {
       console.error("reset-password failed:", error instanceof Error ? error.message : error);

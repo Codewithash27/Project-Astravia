@@ -72,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onError: (error: Error) => {
       toast({
         title: "Login failed",
-        description: "Invalid username or password. Please try again.",
+        description: error.message,
         variant: "destructive",
       });
     },
