@@ -9,11 +9,17 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { DashSkeleton } from "@/components/dashboard/DashboardShell";
-import { User, Mail, Loader2, Edit2, AtSign, Shield, Camera, KeyRound, CheckCircle2 } from "lucide-react";
+import { User, Mail, Loader2, Edit2, AtSign, Check, Shield, Camera, KeyRound, CheckCircle2 } from "lucide-react";
+import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getProfilePhotoSrc } from "@/lib/profile-photo";
 import { cn } from "@/lib/utils";
+import { PlanEmblem } from "@/components/plans/plan-emblem";
+import { useShop } from "@/hooks/use-shop";
+import { useStudentFeatures } from "@/hooks/use-student-features";
+import { ASSISTANT } from "@shared/brand";
+import { featureInfo, plans } from "@shared/plans";
 
 const profileSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
@@ -27,6 +33,53 @@ const profileSchema = z.object({
 });
 
 type ProfileFormValues = z.infer<typeof profileSchema>;
+
+/** The student's plan, when it ends and what it opens. Nothing to show without a course. */
+function MyPlan() {
+  const shop = useShop().data;
+  const { hasExtra } = useStudentFeatures();
+  const plan = plans.find((p) => p.id === shop?.current);
+  if (!shop || !plan) return null;
+  const until = shop.currentUntil
+    ? `Until ${new Date(shop.currentUntil).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+    : plan.id === "basic"
+      ? "Free with your course"
+      : "With your courses";
+  const opens = [
+    "Videos and notes",
+    ...plan.features.filter((f) => f !== "ai").map((f) => featureInfo[f].label),
+    `${shop.plans.find((p) => p.id === plan.id)?.questions} ${ASSISTANT} questions a day`,
+  ];
+  return (
+    <section className="pfl-plan" aria-label="Your plan">
+      <div className="pfl-plan-head">
+        <PlanEmblem plan={plan.id} size={60} />
+        <div>
+          <h2>{plan.label} plan</h2>
+          <span>{until}</span>
+        </div>
+      </div>
+      <ul>
+        {opens.map((label) => (
+          <li key={label}>
+            <Check size={16} strokeWidth={2.6} aria-hidden />
+            {label}
+          </li>
+        ))}
+      </ul>
+      {hasExtra(plan.features) ? (
+        <p>
+          Some of your courses include more. See each one in <Link href="/student/my-courses" className="plan-link">My courses</Link>.
+        </p>
+      ) : null}
+      {shop.plans.some((p) => p.offer && !p.offer.blocked) ? (
+        <Link href="/student/shop?tab=features" className="plan-link">
+          See other plans
+        </Link>
+      ) : null}
+    </section>
+  );
+}
 
 export default function StudentProfile() {
   const { user, updateProfileMutation, updateProfilePhotoMutation } = useAuth();
@@ -224,6 +277,7 @@ export default function StudentProfile() {
                 </span>
               </div>
             </div>
+            <MyPlan />
           </aside>
 
           <div className="sdt-main">

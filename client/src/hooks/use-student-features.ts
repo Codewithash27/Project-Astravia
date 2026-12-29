@@ -14,6 +14,8 @@ export function useStudentFeatures() {
   });
   return {
     lacks: (courseId: number, feature: CourseFeature) => !!data?.[courseId] && !data[courseId].includes(feature),
+    /** Does any course open something that isn't in this list? A batch can give one course more than the rest. */
+    hasExtra: (list: readonly CourseFeature[]) => Object.values(data ?? {}).some((open) => open.some((f) => !list.includes(f))),
     /** Plan name to show for a course, or null until it's known. */
     planName: (courseId: number) => (data?.[courseId] ? planLabel(toSaved(data[courseId])) : null),
   };

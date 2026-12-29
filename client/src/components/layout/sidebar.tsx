@@ -36,6 +36,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { apiRequest } from "@/lib/queryClient";
 import { cn } from "@/lib/utils";
 import { getProfilePhotoSrc } from "@/lib/profile-photo";
+import { PlanEmblem } from "@/components/plans/plan-emblem";
+import { plans } from "@shared/plans";
 import {
   Tooltip,
   TooltipContent,
@@ -509,6 +511,8 @@ export default function Sidebar({
   const mainItems = menuItems;
   const footItems: NavItemData[] = [];
   const roleLabel = user.role === "superadmin" ? "Super admin" : user.role === "admin" ? "Admin" : "Student";
+  const plan = plans.find((p) => p.id === shop?.current);
+  const planHref = hasShop ? "/student/shop?tab=features" : "/student/profile";
   const photo = getProfilePhotoSrc(user.profilePhoto);
   const displayName = `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.username;
 
@@ -630,24 +634,34 @@ export default function Sidebar({
       </TooltipProvider>
 
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button type="button" className="rail-account" aria-label={`Account menu for ${displayName}`}>
-            {photo ? (
-              <img src={photo} alt="" className="rail-avatar" />
-            ) : (
-              <span className="rail-avatar">{initials}</span>
-            )}
-            {!collapsed && (
-              <>
-                <span className="rail-user-text">
-                  <span className="rail-user-name">{displayName}</span>
-                  <span className={cn("rail-role", isAdmin && "admin")}>{roleLabel}</span>
-                </span>
-                <ChevronsUpDown className="rail-account-chev" strokeWidth={2} aria-hidden />
-              </>
-            )}
-          </button>
-        </DropdownMenuTrigger>
+        {/* The plan badge is its own link, so it sits beside the menu button instead of inside it. */}
+        <div className="rail-account">
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="rail-account-btn" aria-label={`Account menu for ${displayName}`}>
+              {photo ? (
+                <img src={photo} alt="" className="rail-avatar" />
+              ) : (
+                <span className="rail-avatar">{initials}</span>
+              )}
+              {!collapsed && (
+                <>
+                  <span className="rail-user-text">
+                    <span className="rail-user-name">{displayName}</span>
+                    {plan ? null : <span className={cn("rail-role", isAdmin && "admin")}>{roleLabel}</span>}
+                  </span>
+                  <ChevronsUpDown className="rail-account-chev" strokeWidth={2} aria-hidden />
+                </>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          {plan && !collapsed ? (
+            <Link href={planHref} onClick={handleNavigate} className={cn("rail-plan", plan.id)} title="See your plan">
+              <PlanEmblem plan={plan.id} />
+              {plan.label}
+              <span className="sr-only"> plan, see what it includes</span>
+            </Link>
+          ) : null}
+        </div>
         <DropdownMenuContent
           side={collapsed ? "right" : "top"}
           align={collapsed ? "end" : "start"}
@@ -666,6 +680,14 @@ export default function Sidebar({
               <p>{user.email || user.username}</p>
             </div>
           </div>
+          {plan && collapsed ? (
+            <DropdownMenuItem asChild className="dsh-menu-item">
+              <Link href={planHref}>
+                <PlanEmblem plan={plan.id} size={18} />
+                {plan.label} plan
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem asChild className="dsh-menu-item">
             <Link href={`${profileHref}?tab=security`} onClick={handleNavigate}>
               <KeyRound strokeWidth={2} aria-hidden />
