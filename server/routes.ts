@@ -7,7 +7,7 @@ import { registerCertificateRoutes } from "./certificates";
 import { registerPasswordResetRoutes } from "./password-reset";
 import { securityHeaders, unlockLogin } from "./security";
 import { registerPaymentRoutes } from "./payments";
-import { registerQuizAttemptRoutes } from "./quiz-attempts";
+import { hasQuizTry, registerQuizAttemptRoutes } from "./quiz-attempts";
 import { notifyGraded, notifyNewExam, registerNotificationRoutes } from "./notifications";
 import { registerStudyRoutes } from "./study";
 import { registerForumRoutes } from "./forum";
@@ -44,6 +44,7 @@ import {
   validateMcqQuestionPayload,
 } from "./exam-mcq-utils";
 import { PDFParse } from "pdf-parse";
+import { lessonForStudent } from "@shared/course-quiz-data";
 import { lockedSources } from "./access";
 
 function isAdminUser(user: { role?: string } | undefined): boolean {
@@ -599,7 +600,7 @@ app.delete("/api/users/:id", isAdmin, async (req, res) => {
       }
 
       const lessons = await storage.getLessonsByModule(moduleId);
-      res.json(lessons);
+      res.json(isAdminUser(req.user) ? lessons : lessons.map(lessonForStudent));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch lessons" });
     }
@@ -3105,6 +3106,11 @@ app.delete("/api/users/:id", isAdmin, async (req, res) => {
         return res.json(existingProgress); // Progress already recorded
       }
       
+      // A quiz counts as done only after it was submitted
+      if (lesson.contentType.toLowerCase() === "quiz" && !(await hasQuizTry(req.user!.id, lesson.id))) {
+        return res.status(403).json({ message: "Take this quiz first. It is marked done when you submit it." });
+      }
+
       // Create new progress
       const progress = await storage.createLessonProgress(validatedData);
       
@@ -3168,7 +3174,7 @@ app.delete("/api/users/:id", isAdmin, async (req, res) => {
         const lessonsWithProgress = lessons.map(lesson => {
           const isCompleted = completedLessons.some(p => p.lessonId === lesson.id);
           return {
-            ...lesson,
+            ...lessonForStudent(lesson),
             completed: isCompleted
           };
         });

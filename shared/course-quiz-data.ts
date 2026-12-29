@@ -39,3 +39,14 @@ export function parseLessonQuizData(lesson: {
 
   return tryParse(lesson.quizData) ?? tryParse(lesson.content);
 }
+
+/** A lesson as a student may receive it: quiz questions without the right answers. Those stay on the server. */
+export function lessonForStudent<T extends { contentType: string; quizData?: unknown; content?: string | null }>(lesson: T): T {
+  if (lesson.contentType.toLowerCase() !== "quiz") return { ...lesson, quizData: null };
+  const questions = (parseLessonQuizData(lesson)?.questions ?? []).map((q) => ({
+    id: q.id,
+    text: q.text,
+    options: (q.options ?? []).map((o) => ({ id: o.id, text: o.text })),
+  }));
+  return { ...lesson, content: null, quizData: { questions } };
+}

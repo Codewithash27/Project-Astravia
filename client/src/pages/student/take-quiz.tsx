@@ -5,6 +5,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import QuizComponent, {
   type QuizProgressSnapshot,
+  type QuizResult,
 } from "@/components/courses/quiz-component";
 import {
   clearQuizDraft,
@@ -13,7 +14,6 @@ import {
   type QuizDraft,
 } from "@/lib/quiz-draft";
 import { QUIZ_SCORES_KEY, useQuizScores } from "@/lib/quiz-attempts";
-import { ToastAction } from "@/components/ui/toast";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -120,40 +120,19 @@ export default function StudentTakeQuiz() {
 
   /** Saves the try, then marks the lesson done. The draft stays until both are safe on the server. */
   const saveMutation = useMutation({
+    networkMode: "always", // offline should say so, not wait silently
     mutationFn: async (submit: { answers: number[]; submitKey: string }) => {
       const res = await apiRequest("POST", "/api/quiz-attempts", { lessonId, ...submit });
-      const saved: { score: number; total: number; percent: number; attemptNumber: number } = await res.json();
+      const saved: QuizResult = await res.json();
       await apiRequest("POST", "/api/lesson-progress", { lessonId, moduleId, courseId, completed: true });
       return saved;
     },
-    onSuccess: ({ score, total, percent, attemptNumber }) => {
+    onSuccess: () => {
       clearQuizDraft(courseId, moduleId, lessonId);
       queryClient.invalidateQueries({ queryKey: [QUIZ_SCORES_KEY] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/user"] });
       queryClient.invalidateQueries({ queryKey: [`/api/course-progress/${courseId}`] });
-      toast({
-        title: "Test submitted",
-        description:
-          attemptNumber === 1
-            ? `You scored ${score}/${total} (${percent}%).`
-            : `Attempt ${attemptNumber}: you scored ${score}/${total} (${percent}%).`,
-      });
     },
-    onError: (error: Error, submit) =>
-      toast({
-        title: "Your score is not saved yet",
-        description:
-          error instanceof TypeError
-            ? "There is no connection right now. Keep this page open and try again."
-            : error.message,
-        variant: "destructive",
-        duration: Infinity,
-        action: (
-          <ToastAction altText="Try saving again" onClick={() => saveMutation.mutate(submit)}>
-            Try again
-          </ToastAction>
-        ),
-      }),
   });
 
   const persistProgress = useCallback(
@@ -176,7 +155,7 @@ export default function StudentTakeQuiz() {
   );
 
   const markTaken = useCallback(
-    (_score: number, _total: number, answers: number[]) => {
+    (answers: number[]) => {
       if (submitted) return;
       setSubmitted(true);
       setDraft(null);
@@ -190,13 +169,14 @@ export default function StudentTakeQuiz() {
     clearQuizDraft(courseId, moduleId, lessonId);
     setDraft(null);
     setViolations(0);
+    saveMutation.reset();
     setSubmitted(false);
     setForceSubmitSignal(0);
     setJustSubmittedAttempt(0);
     latestProgress.current = null;
     setAttemptSession((s) => s + 1);
     setStarted(true);
-  }, [courseId, moduleId, lessonId]);
+  }, [courseId, moduleId, lessonId, saveMutation]);
 
   const leaveTest = useCallback(() => {
     const snap = latestProgress.current;
@@ -398,15 +378,22 @@ export default function StudentTakeQuiz() {
         <QuizComponent
           key={attemptSession}
           quizData={quizPayload ?? { questions: [] }}
-          mode="secure"
           title={lesson.title}
           timeLimitSeconds={submitted ? fullTimeLimitSeconds : activeTimeLimit}
-          allowRetry={false}
           forceSubmitSignal={forceSubmitSignal}
           initialSelectedOptions={submitted ? undefined : draft?.selectedOptions}
           initialQuestionIndex={submitted ? 0 : draft?.currentQuestionIndex ?? 0}
           onProgressChange={persistProgress}
           onComplete={markTaken}
+          result={saveMutation.data}
+          problem={
+            saveMutation.error
+              ? saveMutation.error instanceof TypeError
+                ? "There is no connection right now. Your answers are kept on this page, so leave it open and try again."
+                : saveMutation.error.message
+              : undefined
+          }
+          onTryAgain={() => saveMutation.variables && saveMutation.mutate(saveMutation.variables)}
           attemptNumber={justSubmittedAttempt > 0 ? justSubmittedAttempt : currentAttemptNumber}
           onRetake={handleRetake}
         />

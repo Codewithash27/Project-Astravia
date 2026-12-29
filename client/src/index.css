@@ -2666,6 +2666,7 @@ button.ni { border: 0; background: none; font: inherit; font-weight: 600; text-a
 }
 .tex i { font-style: italic; }
 .tex-center { align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+.tex-wait { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
 .tex-state-title { margin: 0; font-family: Fraunces, Georgia, serif; font-size: var(--fs-3xl); font-weight: 500; letter-spacing: -0.02em; }
 .tex-brand strong i { color: rgb(var(--c-accent)); }
 .tex-muted { margin: 0; color: var(--text-muted); }

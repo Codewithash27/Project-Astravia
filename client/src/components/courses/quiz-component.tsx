@@ -1,9 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import { Check, ChevronLeft, ChevronRight, X, Award, Clock, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -13,13 +8,15 @@ type QuizQuestion = {
   options: {
     id: number;
     text: string;
-    isCorrect: boolean;
   }[];
 };
 
 type QuizData = {
   questions: QuizQuestion[];
 };
+
+/** What the server says after a submit. Right answers never reach the browser, only which questions were right. */
+export type QuizResult = { score: number; total: number; percent: number; attemptNumber: number; right: boolean[] };
 
 export type QuizProgressSnapshot = {
   selectedOptions: number[];
@@ -28,11 +25,14 @@ export type QuizProgressSnapshot = {
 };
 
 interface QuizComponentProps {
-  quizData: QuizData | string;
-  onComplete?: (score: number, totalQuestions: number, selectedOptions: number[]) => void;
-  mode?: "inline" | "secure";
+  quizData: QuizData;
+  onComplete: (selectedOptions: number[]) => void;
+  /** The checked result; until it is here the page says the answers are being checked. */
+  result?: QuizResult;
+  /** Why the submit did not reach the server. */
+  problem?: string;
+  onTryAgain: () => void;
   timeLimitSeconds?: number;
-  allowRetry?: boolean;
   title?: string;
   forceSubmitSignal?: number;
   initialSelectedOptions?: number[];
@@ -53,9 +53,10 @@ function formatTime(seconds: number) {
 export default function QuizComponent({
   quizData,
   onComplete,
-  mode = "inline",
+  result,
+  problem,
+  onTryAgain,
   timeLimitSeconds,
-  allowRetry = true,
   title,
   forceSubmitSignal = 0,
   initialSelectedOptions,
@@ -64,10 +65,7 @@ export default function QuizComponent({
   attemptNumber = 1,
   onRetake,
 }: QuizComponentProps) {
-  const parsedQuizData: QuizData =
-    typeof quizData === "string" ? JSON.parse(quizData) : (quizData as QuizData);
-
-  const questions = parsedQuizData.questions || [];
+  const questions = quizData.questions;
   const questionCount = questions.length;
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(() =>
@@ -79,8 +77,7 @@ export default function QuizComponent({
     }
     return new Array(questionCount).fill(-1);
   });
-  const [showResults, setShowResults] = useState(false);
-  const [score, setScore] = useState(0);
+  const [handedIn, setHandedIn] = useState(false);
   const [timeLeft, setTimeLeft] = useState(() =>
     timeLimitSeconds && timeLimitSeconds > 0 ? timeLimitSeconds : 0
   );
@@ -92,7 +89,6 @@ export default function QuizComponent({
   const lastForceSignal = useRef(0);
   const initializedRef = useRef(false);
 
-  const isSecure = mode === "secure";
   const currentQuestion = questions[currentQuestionIndex];
   const progress =
     questionCount > 0 ? ((currentQuestionIndex + 1) / questionCount) * 100 : 0;
@@ -140,25 +136,15 @@ export default function QuizComponent({
       if (completedRef.current) return;
       completedRef.current = true;
 
-      let correctAnswers = 0;
-      questions.forEach((question, index) => {
-        const selectedOptionId = options[index];
-        const selectedOption = question.options.find((opt) => opt.id === selectedOptionId);
-        if (selectedOption?.isCorrect) {
-          correctAnswers++;
-        }
-      });
-
-      setScore(correctAnswers);
-      setShowResults(true);
-      onComplete?.(correctAnswers, questions.length, options);
+      setHandedIn(true);
+      onComplete(options);
     },
-    [questions, onComplete]
+    [onComplete]
   );
 
-  // Timer countdown (secure mode)
+  // Timer countdown
   useEffect(() => {
-    if (!isSecure || !timeLimitSeconds || showResults || completedRef.current) return;
+    if (!timeLimitSeconds || handedIn || completedRef.current) return;
 
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
@@ -174,30 +160,30 @@ export default function QuizComponent({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isSecure, timeLimitSeconds, showResults, finishQuiz]);
+  }, [timeLimitSeconds, handedIn, finishQuiz]);
 
-  // Autosave progress every 5s while in secure mode
+  // Autosave progress every 5s
   useEffect(() => {
-    if (!isSecure || showResults || !onProgressChange) return;
+    if (handedIn || !onProgressChange) return;
     emitProgress();
     const id = setInterval(emitProgress, 5000);
     return () => clearInterval(id);
-  }, [isSecure, showResults, onProgressChange, emitProgress, selectedOptions, currentQuestionIndex]);
+  }, [handedIn, onProgressChange, emitProgress, selectedOptions, currentQuestionIndex]);
 
   // External force submit
   useEffect(() => {
     if (
       forceSubmitSignal > 0 &&
       forceSubmitSignal !== lastForceSignal.current &&
-      !showResults
+      !handedIn
     ) {
       lastForceSignal.current = forceSubmitSignal;
       finishQuiz(selectedOptionsRef.current);
     }
-  }, [forceSubmitSignal, showResults, finishQuiz]);
+  }, [forceSubmitSignal, handedIn, finishQuiz]);
 
   const handleOptionSelect = (optionId: number) => {
-    if (showResults || completedRef.current) return;
+    if (handedIn || completedRef.current) return;
     const next = [...selectedOptions];
     next[currentQuestionIndex] = optionId;
     setSelectedOptions(next);
@@ -230,23 +216,6 @@ export default function QuizComponent({
 
   const hasSelectedOption = selectedOptions[currentQuestionIndex] !== -1;
 
-  const getQuestionResult = (questionIndex: number) => {
-    const question = questions[questionIndex];
-    const selectedOptionId = selectedOptions[questionIndex];
-    const selectedOption = question.options.find((opt) => opt.id === selectedOptionId);
-    return selectedOption?.isCorrect;
-  };
-
-  const handleRetry = () => {
-    if (!allowRetry) return;
-    completedRef.current = false;
-    setCurrentQuestionIndex(0);
-    setSelectedOptions(new Array(questions.length).fill(-1));
-    setShowResults(false);
-    setScore(0);
-    if (timeLimitSeconds) setTimeLeft(timeLimitSeconds);
-  };
-
   if (!questions || questions.length === 0) {
     return (
       <div className="rounded-xl border border-warm-border bg-ui-card p-8 text-center text-sm text-muted-foreground">
@@ -255,11 +224,11 @@ export default function QuizComponent({
     );
   }
 
-  const timerUrgent = isSecure && timeLeft > 0 && timeLeft <= 60;
+  const timerUrgent = timeLeft > 0 && timeLeft <= 60;
   const answeredCount = selectedOptions.filter((o) => o !== -1).length;
 
-  // ——— Secure test: dark-lime arena (shares .tex-* styles with Take Exam) ———
-  if (isSecure && !showResults) {
+  // ——— The test (shares .tex-* styles with Take Exam) ———
+  if (!handedIn) {
     const totalSec = timeLimitSeconds && timeLimitSeconds > 0 ? timeLimitSeconds : 1;
     const timePct = Math.min(100, Math.max(0, (timeLeft / totalSec) * 100));
     const circumference = 2 * Math.PI * 42;
@@ -395,231 +364,128 @@ export default function QuizComponent({
     );
   }
 
-  // ——— Secure results ———
-  if (isSecure && showResults) {
-    const percent = Math.round((score / questions.length) * 100);
-    const tone = percent >= 80 ? "good" : percent >= 60 ? "mid" : "low";
-    const stroke = tone === "good" ? "rgb(var(--c-accent))" : tone === "mid" ? "rgb(var(--c-amber))" : "rgb(var(--c-rose))";
-    const r = 42;
-    const c = 2 * Math.PI * r;
-    return (
-      <main className="tex-result">
-        <section className="tex-card tex-score">
-          <div className="tex-ring" style={{ width: 168, height: 168 }} role="img" aria-label={`Score ${percent}%`}>
-            <svg viewBox="0 0 100 100" aria-hidden>
-              <circle cx="50" cy="50" r={r} fill="none" stroke="rgb(var(--c-veil) / 0.1)" strokeWidth="9" />
-              <circle
-                cx="50"
-                cy="50"
-                r={r}
-                fill="none"
-                stroke={stroke}
-                strokeWidth="9"
-                strokeLinecap="round"
-                strokeDasharray={c}
-                strokeDashoffset={c * (1 - percent / 100)}
-              />
-            </svg>
-            <strong style={{ fontSize: 44 }}>{percent}%</strong>
-          </div>
-          <div className="tex-score-copy">
-            <p className="tex-k">
-              Test submitted · {attemptNumber <= 1 ? "First attempt" : `Attempt ${attemptNumber}`}
-            </p>
-            <h1>{title || "MCQ test"}</h1>
-            <p className={cn("tex-cheer", tone)}>
-              <Award size={18} aria-hidden />
-              {tone === "good" ? "Excellent result" : tone === "mid" ? "Good result" : "Needs more practice"}
-            </p>
-            <div className="tex-score-stats">
-              <div>
-                <b>
-                  {score}
-                  <small>/{questions.length}</small>
-                </b>
-                <span>Correct answers</span>
-              </div>
-              <div>
-                <b>{questions.length - score}</b>
-                <span>To review</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="tex-card tex-review">
-          <div className="tex-review-head">
-            <Award size={16} aria-hidden />
-            <h2>
-              Question review
-            </h2>
-          </div>
-          <ul>
-            {questions.map((question, index) => {
-              const isCorrect = getQuestionResult(index);
-              return (
-                <li key={question.id} className={isCorrect ? "ok" : "bad"}>
-                  <span className="tex-review-mark" aria-hidden>
-                    {isCorrect ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}
-                  </span>
-                  <div>
-                    <p>
-                      Q{index + 1}. {question.text}
-                    </p>
-                    <span>
-                      Your answer:{" "}
-                      <b>{question.options.find((o) => o.id === selectedOptions[index])?.text || "Not answered"}</b>
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <div className="tex-result-actions">
-          <button
-            type="button"
-            className="tex-btn ghost"
-            onClick={() => {
-              try {
-                window.close();
-              } catch {
-                /* ignore */
-              }
-            }}
-          >
-            Close tab
-          </button>
-          {onRetake && (
-            <button type="button" className="tex-btn lime" onClick={onRetake}>
-              <RotateCcw size={15} strokeWidth={2.4} aria-hidden />
-              Retake test
-              <small>(attempt {attemptNumber + 1})</small>
-            </button>
-          )}
-        </div>
+  // ——— Handed in, waiting for the server ———
+  if (!result) {
+    return problem ? (
+      <main className="tex-wait" role="alert">
+        <h1 className="tex-state-title">Not submitted yet</h1>
+        <p className="tex-muted">{problem}</p>
+        <button type="button" className="tex-btn lime" onClick={onTryAgain}>
+          <RotateCcw size={15} strokeWidth={2.4} aria-hidden />
+          Try again
+        </button>
+      </main>
+    ) : (
+      <main className="tex-wait" role="status">
+        <div className="tex-spinner" aria-hidden />
+        <p className="tex-muted">Checking your answers…</p>
       </main>
     );
   }
 
-  // ——— Inline (non-secure) layout ———
+  // ——— Results ———
+  const { score, percent } = result;
+  const tone = percent >= 80 ? "good" : percent >= 60 ? "mid" : "low";
+  const stroke = tone === "good" ? "rgb(var(--c-accent))" : tone === "mid" ? "rgb(var(--c-amber))" : "rgb(var(--c-rose))";
+  const r = 42;
+  const c = 2 * Math.PI * r;
   return (
-    <Card className="w-full border-warm-border bg-ui-veil/95 shadow-lg">
-      {!showResults ? (
-        <>
-          <CardHeader>
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-muted-foreground">
-                Question {currentQuestionIndex + 1} of {questions.length}
-              </span>
-              <span className="text-sm font-medium">{Math.round(progress)}%</span>
+    <main className="tex-result">
+      <section className="tex-card tex-score">
+        <div className="tex-ring" style={{ width: 168, height: 168 }} role="img" aria-label={`Score ${percent}%`}>
+          <svg viewBox="0 0 100 100" aria-hidden>
+            <circle cx="50" cy="50" r={r} fill="none" stroke="rgb(var(--c-veil) / 0.1)" strokeWidth="9" />
+            <circle
+              cx="50"
+              cy="50"
+              r={r}
+              fill="none"
+              stroke={stroke}
+              strokeWidth="9"
+              strokeLinecap="round"
+              strokeDasharray={c}
+              strokeDashoffset={c * (1 - percent / 100)}
+            />
+          </svg>
+          <strong style={{ fontSize: 44 }}>{percent}%</strong>
+        </div>
+        <div className="tex-score-copy">
+          <p className="tex-k">
+            Test submitted · {attemptNumber <= 1 ? "First attempt" : `Attempt ${attemptNumber}`}
+          </p>
+          <h1>{title || "MCQ test"}</h1>
+          <p className={cn("tex-cheer", tone)}>
+            <Award size={18} aria-hidden />
+            {tone === "good" ? "Excellent result" : tone === "mid" ? "Good result" : "Needs more practice"}
+          </p>
+          <div className="tex-score-stats">
+            <div>
+              <b>
+                {score}
+                <small>/{questions.length}</small>
+              </b>
+              <span>Correct answers</span>
             </div>
-            <Progress value={progress} className="h-2" />
-            <CardTitle className="mt-4 text-lg">{currentQuestion.text}</CardTitle>
-          </CardHeader>
+            <div>
+              <b>{questions.length - score}</b>
+              <span>To review</span>
+            </div>
+          </div>
+        </div>
+      </section>
 
-          <CardContent>
-            <RadioGroup
-              value={selectedOptions[currentQuestionIndex]?.toString()}
-              className="space-y-2"
-            >
-              {currentQuestion.options.map((option) => (
-                <div
-                  key={option.id}
-                  className={cn(
-                    "flex items-center space-x-2 rounded-lg border p-3 cursor-pointer transition-colors",
-                    isOptionSelected(option.id)
-                      ? "border-primary bg-primary/5"
-                      : "hover:bg-ui-veil/5"
-                  )}
-                  onClick={() => handleOptionSelect(option.id)}
-                >
-                  <RadioGroupItem
-                    value={option.id.toString()}
-                    id={`option-${option.id}`}
-                    checked={isOptionSelected(option.id)}
-                  />
-                  <Label htmlFor={`option-${option.id}`} className="flex-grow cursor-pointer text-sm">
-                    {option.text}
-                  </Label>
+      <section className="tex-card tex-review">
+        <div className="tex-review-head">
+          <Award size={16} aria-hidden />
+          <h2>
+            Question review
+          </h2>
+        </div>
+        <ul>
+          {questions.map((question, index) => {
+            const isCorrect = result.right[index];
+            return (
+              <li key={question.id} className={isCorrect ? "ok" : "bad"}>
+                <span className="tex-review-mark" aria-hidden>
+                  {isCorrect ? <Check size={14} strokeWidth={3} /> : <X size={14} strokeWidth={3} />}
+                </span>
+                <div>
+                  <p>
+                    Q{index + 1}. {question.text}
+                  </p>
+                  <span>
+                    Your answer:{" "}
+                    <b>{question.options.find((o) => o.id === selectedOptions[index])?.text || "Not answered"}</b>
+                  </span>
                 </div>
-              ))}
-            </RadioGroup>
-          </CardContent>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
-          <CardFooter className="flex justify-between border-t pt-4">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handlePreviousQuestion}
-              disabled={currentQuestionIndex === 0}
-            >
-              Previous
-            </Button>
-            <Button size="sm" onClick={handleNextQuestion} disabled={!hasSelectedOption}>
-              {currentQuestionIndex === questions.length - 1 ? "Finish Quiz" : "Next"}
-            </Button>
-          </CardFooter>
-        </>
-      ) : (
-        <>
-          <CardHeader className="text-center">
-            <CardTitle className="text-xl">Quiz Results</CardTitle>
-            <div className="mt-2 flex justify-center">
-              <Award className="h-10 w-10 text-ui-amber" />
-            </div>
-            <div className="mt-2 text-center">
-              <p className="text-2xl font-bold">
-                {score} / {questions.length}
-              </p>
-              <p className="text-muted-foreground text-sm">
-                {Math.round((score / questions.length) * 100)}% Score
-              </p>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Progress value={(score / questions.length) * 100} className="h-2 mb-4" />
-            <div className="space-y-2">
-              {questions.map((question, index) => {
-                const isCorrect = getQuestionResult(index);
-                return (
-                  <div
-                    key={question.id}
-                    className={cn(
-                      "p-2.5 rounded-lg border text-sm",
-                      isCorrect ? "bg-ui-green/10 border-ui-green/30" : "bg-ui-rose/10 border-ui-rose/30"
-                    )}
-                  >
-                    <div className="flex items-start gap-2">
-                      {isCorrect ? (
-                        <Check className="h-4 w-4 text-ui-green mt-0.5" />
-                      ) : (
-                        <X className="h-4 w-4 text-ui-rose mt-0.5" />
-                      )}
-                      <div>
-                        <p className="font-medium">{question.text}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          Your answer:{" "}
-                          {question.options.find((o) => o.id === selectedOptions[index])?.text ||
-                            "Not answered"}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-          {allowRetry && (
-            <CardFooter className="flex justify-center border-t pt-4">
-              <Button size="sm" onClick={handleRetry}>
-                Retry Quiz
-              </Button>
-            </CardFooter>
-          )}
-        </>
-      )}
-    </Card>
+      <div className="tex-result-actions">
+        <button
+          type="button"
+          className="tex-btn ghost"
+          onClick={() => {
+            try {
+              window.close();
+            } catch {
+              /* ignore */
+            }
+          }}
+        >
+          Close tab
+        </button>
+        {onRetake && (
+          <button type="button" className="tex-btn lime" onClick={onRetake}>
+            <RotateCcw size={15} strokeWidth={2.4} aria-hidden />
+            Retake test
+            <small>(attempt {attemptNumber + 1})</small>
+          </button>
+        )}
+      </div>
+    </main>
   );
 }

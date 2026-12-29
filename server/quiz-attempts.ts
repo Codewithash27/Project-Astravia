@@ -23,6 +23,16 @@ const average = (list: number[]) => (list.length ? Math.round(list.reduce((a, b)
 const fullName = (u: { firstName: string; lastName: string; username: string }) =>
   `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.username;
 
+/** Has this student submitted this quiz at least once? */
+export async function hasQuizTry(userId: number, lessonId: number) {
+  const [row] = await db
+    .select({ id: quizAttempts.id })
+    .from(quizAttempts)
+    .where(and(eq(quizAttempts.userId, userId), eq(quizAttempts.lessonId, lessonId)))
+    .limit(1);
+  return !!row;
+}
+
 export function registerQuizAttemptRoutes(app: Express) {
   app.post("/api/quiz-attempts", requireUser, async (req, res) => {
     const parsed = submitBody.safeParse(req.body);
@@ -49,13 +59,14 @@ export function registerQuizAttemptRoutes(app: Express) {
       }
 
       const picked = quiz.questions.map((_, i) => answers[i] ?? -1);
-      const score = quiz.questions.filter((q, i) => q.options?.find((o) => o.id === picked[i])?.isCorrect).length;
+      const mark = (chosen: number[]) => quiz.questions.map((q, i) => !!q.options?.find((o) => o.id === chosen[i])?.isCorrect);
+      const score = mark(picked).filter(Boolean).length;
       await db
         .insert(quizAttempts)
         .values({ userId: user.id, lessonId, answers: picked, score, total: quiz.questions.length, submitKey })
         .onConflictDoNothing();
       const tries = await db
-        .select({ id: quizAttempts.id, submitKey: quizAttempts.submitKey, score: quizAttempts.score, total: quizAttempts.total })
+        .select({ id: quizAttempts.id, submitKey: quizAttempts.submitKey, answers: quizAttempts.answers, score: quizAttempts.score, total: quizAttempts.total })
         .from(quizAttempts)
         .where(and(eq(quizAttempts.userId, user.id), eq(quizAttempts.lessonId, lessonId)))
         .orderBy(asc(quizAttempts.id));
@@ -64,6 +75,7 @@ export function registerQuizAttemptRoutes(app: Express) {
       const saved = tries[at];
       res.status(201).json({
         id: saved.id, score: saved.score, total: saved.total, percent: percent(saved.score, saved.total), attemptNumber: at + 1,
+        right: mark(saved.answers), // per question: right or wrong, never which option was right
       });
     } catch (error) {
       console.error("[quiz-attempts] save", error);
