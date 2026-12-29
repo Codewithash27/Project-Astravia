@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { DashSkeleton } from "@/components/dashboard/DashboardShell";
-import { User, Mail, Loader2, Edit2, AtSign, Shield, Camera, KeyRound, CheckCircle2, Award, BookOpen, FileCheck2 } from "lucide-react";
+import { User, Mail, Loader2, Edit2, AtSign, Shield, Camera, KeyRound, CheckCircle2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { getProfilePhotoSrc } from "@/lib/profile-photo";
@@ -169,7 +169,7 @@ export default function StudentProfile() {
   return (
     <DashboardLayout>
       <div className="dsh res pfl">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
@@ -208,7 +208,7 @@ export default function StudentProfile() {
                   disabled={uploading}
                   onClick={() => photoInputRef.current?.click()}
                   aria-label="Change profile photo"
-                  title="Change photo"
+                  title="Change photo (JPG or PNG, up to 2 MB)"
                 >
                   {uploading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Camera size={14} aria-hidden />}
                 </button>
@@ -223,40 +223,6 @@ export default function StudentProfile() {
                   {user.username}
                 </span>
               </div>
-              <p className="pfl-hint">Tap the camera to change your photo (JPG or PNG, max 2MB).</p>
-            </div>
-            <dl className="bdt-facts">
-              <div>
-                <dt>
-                  <Mail size={14} aria-hidden /> Email
-                </dt>
-                <dd title={user.email}>{user.email}</dd>
-              </div>
-              <div>
-                <dt>
-                  <Shield size={14} aria-hidden /> Status
-                </dt>
-                <dd>
-                  <span className="res-chip lime">Active</span>
-                </dd>
-              </div>
-            </dl>
-            <div className="pfl-badges">
-              <span className="k">Achievements</span>
-              <ul>
-                <li className={(enrollments as any[]).length > 0 ? "on lime" : ""} title="Enrol in a course">
-                  <BookOpen aria-hidden />
-                  <small>Enrolled</small>
-                </li>
-                <li className={(examAttempts as any[]).length > 0 ? "on violet" : ""} title="Take an exam">
-                  <FileCheck2 aria-hidden />
-                  <small>Exam taker</small>
-                </li>
-                <li className={certCount > 0 ? "on amber" : ""} title="Finish a course to earn a certificate">
-                  <Award aria-hidden />
-                  <small>Certified</small>
-                </li>
-              </ul>
             </div>
           </aside>
 
@@ -271,8 +237,8 @@ export default function StudentProfile() {
                 <strong>{(examAttempts as any[]).length}</strong>
               </div>
               <div className="rpt-mini lime">
-                <span className="k">Status</span>
-                <span className="res-chip lime">Active</span>
+                <span className="k">Certificates</span>
+                <strong>{certCount}</strong>
               </div>
             </div>
 
@@ -305,7 +271,6 @@ export default function StudentProfile() {
                   <h2>
                     Personal information
                   </h2>
-                  <p>Update your personal details and contact information.</p>
                 </div>
                 <div className="pfl-row">
                   <label className="pfl-field">

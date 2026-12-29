@@ -144,12 +144,12 @@ function McqScoreRing({ percent, size = 120 }: { percent: number; size?: number 
   const c = 2 * Math.PI * r;
   const offset = c * (1 - Math.min(100, Math.max(0, percent)) / 100);
   const tone = scoreTone(percent);
-  const stroke = tone === "good" ? "#d4ff3f" : tone === "mid" ? "#ffb547" : "#ff8fa6";
+  const stroke = tone === "good" ? "rgb(var(--c-accent))" : tone === "mid" ? "rgb(var(--c-amber))" : "rgb(var(--c-rose))";
 
   return (
     <div className="tex-ring" style={{ width: size, height: size }} role="img" aria-label={`Score ${percent}%`}>
       <svg viewBox="0 0 100 100" aria-hidden>
-        <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="9" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke="rgb(var(--c-veil) / 0.1)" strokeWidth="9" />
         <circle
           cx="50"
           cy="50"
@@ -491,7 +491,7 @@ export default function ExamView({
   const allAnswered = Object.values(answers).every((a) => a.trim() !== "");
 
   const dialogContentClass =
-    "tex-dlg max-w-md gap-0 rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-7 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)]";
+    "tex-dlg max-w-md gap-0 rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-7 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)]";
 
   const dialogs = (
     <>

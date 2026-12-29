@@ -58,20 +58,20 @@ export function StudentRosterSidebar({
   onPage,
 }: StudentRosterSidebarProps) {
   return (
-    <aside className="sticky top-4 flex max-h-[calc(100vh-7rem)] flex-col rounded-[30px] border border-white/[0.07] bg-[#0F0F18] p-3.5 min-[1180px]:top-6">
-      <label className="mb-3 flex h-12 items-center gap-2 rounded-full border border-white/[0.06] bg-[#0F0F18] px-4 focus-within:border-[#D4FF3F]/40">
-        <Search className="h-4 w-4 shrink-0 text-[#a3a1b8]" aria-hidden />
+    <aside className="sticky top-4 flex max-h-[calc(100vh-7rem)] flex-col rounded-[30px] border border-ui-veil/[0.07] bg-ui-card p-3.5 min-[1180px]:top-6">
+      <label className="mb-3 flex h-12 items-center gap-2 rounded-full border border-ui-veil/[0.06] bg-ui-card px-4 focus-within:border-ui-accent/40">
+        <Search className="h-4 w-4 shrink-0 text-ui-dim" aria-hidden />
         <input
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="Search name, username, email…"
           aria-label="Search students"
-          className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#F3F2FA] outline-none placeholder:text-[#a3a1b8]"
+          className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ui-ink outline-none placeholder:text-ui-dim"
         />
       </label>
 
       <div
-        className="mb-3 grid grid-cols-2 gap-1 rounded-[20px] bg-[#07070c] p-1 min-[420px]:grid-cols-4"
+        className="mb-3 grid grid-cols-2 gap-1 rounded-[20px] bg-ui-page p-1 min-[420px]:grid-cols-4"
         role="tablist"
         aria-label="Filter by status"
       >
@@ -85,8 +85,8 @@ export function StudentRosterSidebar({
               aria-selected={on}
               onClick={() => onStatusFilter(tab.id)}
               className={cn(
-                "min-h-[44px] rounded-full px-1.5 py-2 text-[12px] font-extrabold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4FF3F] min-[420px]:text-xs",
-                on ? "bg-[#F3F2FA] text-[#07070c]" : "bg-transparent text-[#a3a1b8]"
+                "min-h-[44px] rounded-full px-1.5 py-2 text-[12px] font-extrabold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-accent min-[420px]:text-xs",
+                on ? "bg-ui-ink text-ui-on" : "bg-transparent text-ui-dim"
               )}
             >
               {tab.label} · {counts[tab.id]}
@@ -98,10 +98,10 @@ export function StudentRosterSidebar({
       <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto pr-0.5 [scrollbar-width:thin]">
         {isLoading ? (
           [0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-[70px] animate-pulse rounded-[20px] bg-[#13131E]" />
+            <div key={i} className="h-[70px] animate-pulse rounded-[20px] bg-ui-field" />
           ))
         ) : students.length === 0 ? (
-          <p className="px-2 py-8 text-center text-sm font-semibold text-[#A3A1B8]">No students match</p>
+          <p className="px-2 py-8 text-center text-sm font-semibold text-ui-dim">No students match</p>
         ) : (
           students.map((student) => {
             const selected = selectedId === student.id;
@@ -114,10 +114,10 @@ export function StudentRosterSidebar({
                 aria-pressed={selected}
                 onClick={() => onSelect(student.id)}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-[20px] p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F]",
+                  "flex w-full items-center gap-3 rounded-[20px] p-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent",
                   selected
-                    ? "border border-[#D4FF3F]/30 bg-[#D4FF3F]/[0.06]"
-                    : "border border-transparent hover:bg-[#13131E]"
+                    ? "border border-ui-accent/30 bg-ui-accent/[0.06]"
+                    : "border border-transparent hover:bg-ui-field"
                 )}
               >
                 <StudentFace
@@ -127,14 +127,14 @@ export function StudentRosterSidebar({
                   profilePhoto={student.profilePhoto}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-[#F3F2FA]">
+                  <span className="block truncate text-sm font-bold text-ui-ink">
                     {student.firstName} {student.lastName}
                   </span>
                   {sub ? (
-                    <span className="block truncate text-[12px] font-semibold text-[#a3a1b8]">{sub}</span>
+                    <span className="block truncate text-[12px] font-semibold text-ui-dim">{sub}</span>
                   ) : null}
                 </span>
-                <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-wide text-[#a3a1b8]">
+                <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-wide text-ui-dim">
                   <span className="h-2 w-2 rounded-full" style={{ background: meta.dot }} aria-hidden />
                   {meta.label}
                 </span>
@@ -144,8 +144,8 @@ export function StudentRosterSidebar({
         )}
       </div>
 
-      <footer className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-        <p className="text-xs font-bold text-[#A3A1B8]">
+      <footer className="mt-3 flex items-center justify-between gap-2 border-t border-ui-veil/[0.06] pt-3">
+        <p className="text-xs font-bold text-ui-dim">
           {total === 0 ? "0 of 0" : `${rangeStart}–${rangeEnd} of ${total}`}
         </p>
         <div className="flex gap-1">
@@ -154,7 +154,7 @@ export function StudentRosterSidebar({
             aria-label="Previous page"
             disabled={page <= 1}
             onClick={() => onPage(page - 1)}
-            className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-white/10 text-[#A3A1B8] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4FF3F]"
+            className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-ui-veil/10 text-ui-dim disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-accent"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -163,7 +163,7 @@ export function StudentRosterSidebar({
             aria-label="Next page"
             disabled={page >= pageCount}
             onClick={() => onPage(page + 1)}
-            className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-white/10 text-[#A3A1B8] disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4FF3F]"
+            className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-ui-veil/10 text-ui-dim disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-accent"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

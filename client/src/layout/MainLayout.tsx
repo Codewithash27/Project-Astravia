@@ -68,18 +68,19 @@ export default function MainLayout({ children }: MainLayoutProps) {
     location === "/admin/students" || location.startsWith("/admin/students/");
   const courseLibrary =
     location === "/admin/courses" || location === "/student/my-courses";
-  const examBoard = location === "/admin/exams" || location === "/admin/grading";
   const coursePlayer = /^\/student\/my-courses\/\d+/.test(location);
   const dashHome = syncedDash || location === "/student/dashboard";
   const studentResults = studentRoster ||
     location === "/student/results" || location === "/student/upcoming-exams" || location === "/admin/batches" ||
+    location === "/admin/exams" || location === "/admin/grading" ||
     location.startsWith("/admin/batches/") || location === "/admin/reports" ||
     /^\/admin\/courses\/\d+\/progress$/.test(location) || location === "/admin/profile" ||
     location === "/student/profile" || location === "/student/ai-assistant" || location === "/admin/course-materials" ||
     location === "/student/certificates" || location === "/student/shop" || location === "/admin/certificates" ||
-    location === "/admin/packages";
+    location === "/admin/packages" || location === "/admin/announcements" || location === "/student/notifications" ||
+    location === "/student/practice" || location === "/student/study-plan" || /^\/discussions(\/|$)/.test(location);
   const aiChat = location === "/student/ai-assistant";
-  const flushDark = courseLibrary || coursePlayer || dashHome || examBoard || studentResults;
+  const flushDark = courseLibrary || coursePlayer || dashHome || studentResults;
   const darkShell = syncedDash || courseLibrary;
   const initials =
     `${user?.firstName?.charAt(0) || ""}${user?.lastName?.charAt(0) || ""}`.toUpperCase() ||
@@ -107,7 +108,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           className={cn(
             "glass-appbar z-30 shrink-0",
             darkShell
-              ? "rounded-[22px] border border-white/10"
+              ? "rounded-[22px] border border-ui-veil/10"
               : "sticky top-0 border-b border-border/70 shadow-sm"
           )}
         >
@@ -228,8 +229,6 @@ export default function MainLayout({ children }: MainLayoutProps) {
               "w-full min-w-0",
               courseLibrary
                 ? "course-library"
-                : examBoard
-                  ? "exam-board"
                 : coursePlayer
                   ? "scp-shell"
                   : dashHome
@@ -252,7 +251,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           className={cn(
             "z-20 flex shrink-0 items-center justify-between px-3 sm:px-4",
             darkShell
-              ? "h-11 rounded-[22px] border border-white/10"
+              ? "h-11 rounded-[22px] border border-ui-veil/10"
               : "sticky bottom-0 h-9 border-t border-border bg-card"
           )}
         >

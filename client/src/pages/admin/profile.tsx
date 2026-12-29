@@ -13,7 +13,6 @@ import {
   User,
   KeyRound,
   Mail,
-  Building,
   AtSign,
   Loader2,
   Edit2,
@@ -148,7 +147,7 @@ export default function AdminProfile() {
   return (
     <DashboardLayout>
       <div className="dsh res pfl">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
@@ -192,28 +191,6 @@ export default function AdminProfile() {
                 </span>
               </div>
             </div>
-            <dl className="bdt-facts">
-              <div>
-                <dt>
-                  <Mail size={14} aria-hidden /> Email
-                </dt>
-                <dd title={user.email}>{user.email}</dd>
-              </div>
-              <div>
-                <dt>
-                  <Building size={14} aria-hidden /> Institute ID
-                </dt>
-                <dd className="pfl-mono">{user.tenantId}</dd>
-              </div>
-              <div>
-                <dt>
-                  <Shield size={14} aria-hidden /> Status
-                </dt>
-                <dd>
-                  <span className="res-chip lime">Active</span>
-                </dd>
-              </div>
-            </dl>
           </aside>
 
           <div className="sdt-main">
@@ -246,7 +223,6 @@ export default function AdminProfile() {
                   <h2>
                     Personal information
                   </h2>
-                  <p>Update your personal details and contact information.</p>
                 </div>
                 <div className="pfl-row">
                   <label className="pfl-field">
@@ -305,14 +281,6 @@ export default function AdminProfile() {
                   )}
                 </form>
 
-                <div className="pfl-info">
-                  <div className="rpt-mini lime">
-                    <span className="k">Account status</span>
-                    <span className="res-chip lime">
-                      <CheckCircle2 size={12} aria-hidden /> Verified &amp; active
-                    </span>
-                  </div>
-                </div>
               </>
             )}
           </div>

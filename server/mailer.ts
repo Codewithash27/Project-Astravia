@@ -4,7 +4,7 @@
  * Provider is picked from the environment:
  *   BREVO_API_KEY  -> Brevo transactional API (free plan: 300 emails/day)
  *   RESEND_API_KEY -> Resend API (free plan: 100 emails/day, 3,000/month)
- *   MAIL_FROM      -> sender, e.g. "Astralis <no-reply@yourdomain.com>" (must be a verified sender/domain)
+ *   MAIL_FROM      -> sender, e.g. "Astravia <no-reply@yourdomain.com>" (must be a verified sender/domain)
  *
  * With no key set and NODE_ENV !== "production", the email is printed to the server console instead of
  * being sent, so the flow can be tested without a mail account. In production a missing key is an error.
@@ -76,13 +76,13 @@ export function passwordResetEmail(name: string, link: string, minutes: number):
   return {
     subject: `Reset your ${BRAND} password`,
     text: `Hi ${name},\n\nUse this link to set a new ${BRAND} password. It works once and expires in ${minutes} minutes:\n${link}\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.`,
-    html: `<div style="font-family:Arial,sans-serif;background:#07070c;padding:32px;color:#f3f2fa">
-  <div style="max-width:480px;margin:0 auto;background:#11111b;border:1px solid #2a2a3a;border-radius:20px;padding:28px">
-    <p style="margin:0 0 6px;font-size:22px;font-weight:bold">${BRAND_PARTS[0]}<span style="color:#d4ff3f;font-style:italic">${BRAND_PARTS[1]}</span></p>
+    html: `<div style="font-family:Arial,sans-serif;background:#0b0d0f;padding:32px;color:#f2f5f6">
+  <div style="max-width:480px;margin:0 auto;background:#14171a;border:1px solid #2b3036;border-radius:20px;padding:28px">
+    <p style="margin:0 0 6px;font-size:22px;font-weight:bold">${BRAND_PARTS[0]}<span style="color:#4fe0a0;font-style:italic">${BRAND_PARTS[1]}</span></p>
     <h1 style="margin:16px 0 8px;font-size:22px">Reset your password</h1>
-    <p style="color:#a3a1b8;line-height:1.5">Hi ${safeName}, tap the button to choose a new password. The link works once and expires in ${minutes} minutes.</p>
-    <p style="margin:24px 0"><a href="${safeLink}" style="background:#d4ff3f;color:#0a0a0f;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:99px;display:inline-block">Set a new password</a></p>
-    <p style="color:#a3a1b8;font-size:12px;line-height:1.5">If you didn't ask for this, ignore this email. Your password stays the same.</p>
+    <p style="color:#a1a9b1;line-height:1.5">Hi ${safeName}, tap the button to choose a new password. The link works once and expires in ${minutes} minutes.</p>
+    <p style="margin:24px 0"><a href="${safeLink}" style="background:#4fe0a0;color:#0b0f0e;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:99px;display:inline-block">Set a new password</a></p>
+    <p style="color:#a1a9b1;font-size:12px;line-height:1.5">If you didn't ask for this, ignore this email. Your password stays the same.</p>
   </div>
 </div>`,
   };

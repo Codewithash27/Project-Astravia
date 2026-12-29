@@ -181,7 +181,7 @@ export default function AdminCourseMaterials() {
   return (
     <DashboardLayout>
       <div className="dsh res cmt">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
@@ -200,6 +200,13 @@ export default function AdminCourseMaterials() {
               </span>
             </div>
           </div>
+          <FactLine
+            items={[
+              online ? [totals.files, totals.files === 1 ? "file" : "files"] : null,
+              [courses.length, courses.length === 1 ? "course" : "courses"],
+              online ? [totals.empty, "without any material"] : null,
+            ]}
+          />
         </header>
 
         {!online ? (
@@ -211,14 +218,6 @@ export default function AdminCourseMaterials() {
             </p>
           </div>
         ) : null}
-
-        <FactLine
-          items={[
-            [online ? totals.files : "—", totals.files === 1 ? "file" : "files"],
-            [courses.length, courses.length === 1 ? "course" : "courses"],
-            [online ? totals.empty : "—", "without any material"],
-          ]}
-        />
 
         <div className="cmt-grid">
           <aside className="dsh-card cmt-courses">
@@ -402,20 +401,20 @@ export default function AdminCourseMaterials() {
         </div>
 
         <Dialog open={!!toDelete} onOpenChange={(open) => !open && !deleteMutation.isPending && setToDelete(null)}>
-          <DialogContent className="max-w-md gap-0 overflow-hidden rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] [&>button.absolute]:hidden">
+          <DialogContent className="max-w-md gap-0 overflow-hidden rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden">
             <div className="px-6 pb-2 pt-6">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF8FA6]/15 text-[#FF8FA6]">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-rose/15 text-ui-rose">
                 <Trash2 className="h-6 w-6" aria-hidden />
               </div>
               <DialogHeader className="space-y-2 text-center">
                 <DialogTitle className="text-center font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
                   Remove material
                 </DialogTitle>
-                <DialogDescription className="break-words text-center text-sm text-[#A3A1B8]">
+                <DialogDescription className="break-words text-center text-sm text-ui-dim">
                   {toDelete && `Remove ${toDelete.source} from ${activeCourse?.title}?`}
                 </DialogDescription>
               </DialogHeader>
-              <div className="mt-4 flex gap-2 rounded-2xl border border-[#FFB547]/30 bg-[#FFB547]/10 p-3 text-sm text-[#FFB547]">
+              <div className="mt-4 flex gap-2 rounded-2xl border border-ui-amber/30 bg-ui-amber/10 p-3 text-sm text-ui-amber">
                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 <p>{ASSISTANT} will stop answering from this file straight away. You can upload it again later.</p>
               </div>

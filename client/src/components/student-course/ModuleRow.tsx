@@ -19,7 +19,7 @@ type ModuleRowProps = {
   locked?: boolean;
   lessons: PanelLesson[];
   activeLessonId: number | null;
-  onOpen: () => void;
+  onToggle: () => void;
   onSelectLesson: (lessonId: number) => void;
 };
 
@@ -33,7 +33,7 @@ export function ModuleRow({
   locked,
   lessons,
   activeLessonId,
-  onOpen,
+  onToggle,
   onSelectLesson,
 }: ModuleRowProps) {
   if (locked) {
@@ -55,7 +55,7 @@ export function ModuleRow({
         className="scp-mod-btn"
         aria-expanded={open}
         aria-current={current ? "true" : undefined}
-        onClick={onOpen}
+        onClick={onToggle}
       >
         <span className="scp-num">{index}</span>
         <span className="scp-mod-title">{title}</span>

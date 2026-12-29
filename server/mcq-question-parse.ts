@@ -1,3 +1,4 @@
+import { cleanQuestionStem } from "@shared/question-stem";
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 export function decodeHtmlEntities(text: string): string {
@@ -78,44 +79,16 @@ function splitInlineOptions(line: string): { parts: string[]; marked: number[] }
   return { parts, marked };
 }
 
-/** PDF/Word often flatten MCQ onto one line — restore breaks before A) / Answer:. */
+/** PDF/Word often flatten MCQ onto one line — restore breaks before A) / Answer:. A full stop only counts before a lone letter ("Ans. B"). */
 export function normalizeMcqLineBreaks(block: string): string {
   let t = (block || "").replace(/\r\n/g, "\n");
   t = t.replace(/([^\n])\s+(?=[A-F]\)\s)/gi, "$1\n");
   t = t.replace(/([^\n])\s+(?=Option\s+\d+\s*[.):\-])/gi, "$1\n");
   t = t.replace(
-    /([^\n])\s+(?=(?:(?:correct|right|model)\s+)?(?:answer|ans|solution)\s*(?:key)?\s*[:\-–\.])/gi,
+    /([^\n])(?<!\b(?:correct|right|model))\s+(?=(?:(?:correct|right|model)\s+)?(?:answer|ans|solution)\s*(?:key)?\s*(?:[:\-–]|\.\s*\(?[A-F]\)?\.?\s*$))/gim,
     "$1\n"
   );
   return t;
-}
-
-/** Remove options / answer key from stem shown to students. */
-export function sanitizeQuestionStemForMcq(text: string, options?: string[] | null): string {
-  let t = (text || "").replace(/\r\n/g, "\n").trim();
-  if (!t) return "";
-
-  t = t.replace(
-    /\n?\s*(?:(?:correct|right|model)\s+)?(?:answer|ans|solution)\s*(?:key)?\s*[:\-–\.]\s*[^\n]*/gi,
-    ""
-  );
-  t = t.replace(/^\s*[A-F]\)\s*.+$/gim, "");
-  t = t.replace(/^\s*Option\s+\d+\s*[.):\-]\s*.+$/gim, "");
-
-  if ((t.match(/[A-F]\)/gi) || []).length >= 2) {
-    t = t.replace(/\s+[A-F]\)\s+.+$/gi, "");
-  }
-
-  if (options?.length) {
-    for (const opt of options) {
-      const trimmed = opt.trim();
-      if (trimmed.length < 3) continue;
-      const esc = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      t = t.replace(new RegExp(`\\s*${esc}\\s*`, "gi"), " ");
-    }
-  }
-
-  return t.replace(/\s+/g, " ").trim();
 }
 
 function extractAnswerLine(body: string): { answer?: string; rest: string } {
@@ -233,10 +206,10 @@ export function parseMcqBlock(block: string): {
   }
 
   let last = optionTexts[optionTexts.length - 1];
-  const inlineAns = last.match(/^(.+?)\s+(?:(?:correct|right|model)\s+)?(?:answer|ans)\s*[:\-–\.]\s*(.+)$/i);
+  const inlineAns = last.match(/^(.+?)\s+(?:(?:correct|right|model)\s+)?(?:answer|ans)\s*(?:[:\-–]\s*(.+)|\.\s*(\(?[A-F]\)?\.?))$/i);
   if (inlineAns) {
     optionTexts[optionTexts.length - 1] = inlineAns[1].trim();
-    const resolved = resolveAnswerKey(inlineAns[2], optionTexts);
+    const resolved = resolveAnswerKey(inlineAns[2] ?? inlineAns[3], optionTexts);
     if (resolved != null) correctOption = resolved;
   }
 
@@ -336,3 +309,5 @@ export function countParseStats(
   const withCorrect = questions.filter((q) => q.correctOption != null).length;
   return { total, withOptions, withCorrect };
 }
+
+export { cleanQuestionStem as sanitizeQuestionStemForMcq };

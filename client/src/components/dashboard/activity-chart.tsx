@@ -55,7 +55,7 @@ export default function ActivityChart({
   const hasBars = data.some((d) => (d.count ?? d.percentage) > 0);
 
   return (
-    <Card className={cn("flex h-full min-h-0 flex-col border border-white/20 bg-white/70 shadow-xl backdrop-blur-sm", className)}>
+    <Card className={cn("flex h-full min-h-0 flex-col border border-ui-veil/20 bg-ui-veil/70 shadow-xl backdrop-blur-sm", className)}>
       <CardHeader className="shrink-0 px-4 pb-0 pt-4 sm:px-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -67,7 +67,7 @@ export default function ActivityChart({
             </CardTitle>
           </div>
           {!hideTimeframe && (
-          <div className="flex space-x-1 rounded-lg border border-white/20 bg-white/50 p-1">
+          <div className="flex space-x-1 rounded-lg border border-ui-veil/20 bg-ui-veil/50 p-1">
             {(["weekly", "monthly", "yearly"] as const).map((time) => (
               <Button
                 key={time}
@@ -125,7 +125,7 @@ export default function ActivityChart({
                       onHoverEnd={() => setHoveredIndex(null)}
                       whileHover={{ scale: 1.05 }}
                     >
-                      <div className="absolute inset-0 bg-gradient-to-t from-white/20 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-ui-veil/20 to-transparent" />
                       {hoveredIndex === index && (
                         <motion.div
                           className="absolute -top-9 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-gray-900 px-2 py-1 text-xs font-medium text-white"

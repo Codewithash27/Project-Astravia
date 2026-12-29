@@ -14,7 +14,7 @@ export default function SidebarToggle() {
   return (
     <motion.button
       onClick={toggleSidebar}
-      className="w-12 h-12 flex items-center justify-center bg-white/70 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 text-gray-600 hover:text-blue-600 transition-all duration-300 group relative overflow-hidden shrink-0"
+      className="w-12 h-12 flex items-center justify-center bg-ui-veil/70 backdrop-blur-sm rounded-2xl shadow-lg border border-ui-veil/20 text-gray-600 hover:text-blue-600 transition-all duration-300 group relative overflow-hidden shrink-0"
       aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
       whileHover={{ scale: 1.05, boxShadow: "0 10px 30px -10px rgba(59, 130, 246, 0.3)" }}
       whileTap={{ scale: 0.95 }}

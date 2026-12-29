@@ -6,7 +6,7 @@ import { ASSISTANT } from "./brand";
  *
  * Batches (and packages sold before this split) can also carry features of their own, for their courses only.
  */
-export const courseFeatures = ["ai", "exams", "certificate"] as const;
+export const courseFeatures = ["ai", "exams", "certificate", "practice", "studyplan"] as const;
 export type CourseFeature = (typeof courseFeatures)[number];
 
 /** "ai" is the biggest daily question limit: everyone with a course can ask, see assistantLimits. */
@@ -14,12 +14,14 @@ export const featureInfo: Record<CourseFeature, { label: string; hint: string }>
   ai: { label: `More ${ASSISTANT} questions`, hint: "The highest daily limit" },
   exams: { label: "Exams", hint: "Take the course's exams and see the marks" },
   certificate: { label: "Certificate", hint: "Issued when the course is finished" },
+  practice: { label: "Practice test", hint: "Go over quiz questions again, mistakes first" },
+  studyplan: { label: "Study plan", hint: "Pick a finish date and see what to study each day" },
 };
 
 export const plans = [
   { id: "basic", label: "Spark", hint: "Videos and notes", features: [] },
-  { id: "plus", label: "Flow", hint: "Adds exams and certificates", features: ["exams", "certificate"] },
-  { id: "premium", label: "Elite", hint: `Flow, with the most ${ASSISTANT} questions`, features: ["ai", "exams", "certificate"] },
+  { id: "plus", label: "Flow", hint: "Adds exams, certificates and practice tests", features: ["exams", "certificate", "practice"] },
+  { id: "premium", label: "Elite", hint: `Adds a study plan and the most ${ASSISTANT} questions`, features: [...courseFeatures] },
 ] as const satisfies readonly { id: string; label: string; hint: string; features: readonly CourseFeature[] }[];
 
 export type PlanId = (typeof plans)[number]["id"];

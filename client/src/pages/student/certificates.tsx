@@ -57,7 +57,7 @@ export default function StudentCertificates() {
   return (
     <DashboardLayout>
       <div className="dsh res crt">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
@@ -67,15 +67,14 @@ export default function StudentCertificates() {
               My certificates
             </h1>
           </div>
+          <FactLine
+            items={[
+              [isLoading ? "—" : certs.length, "earned"],
+              [isLoading ? "—" : pending.length, "in progress"],
+              closest ? [`${closest.progress}%`, `done in ${closest.title}, your closest`] : null,
+            ]}
+          />
         </header>
-
-        <FactLine
-          items={[
-            [isLoading ? "—" : certs.length, "earned"],
-            [isLoading ? "—" : pending.length, "in progress"],
-            closest ? [`${closest.progress}%`, `done in ${closest.title}, your closest`] : null,
-          ]}
-        />
 
         {isError ? (
           <div className="cmt-alert">

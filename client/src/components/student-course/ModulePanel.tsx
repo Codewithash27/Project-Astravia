@@ -40,6 +40,8 @@ export function ModulePanel({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewport, setViewport] = useState(480);
   const [openHeight, setOpenHeight] = useState(240);
+  /** The current module can be folded away; the lesson on the right stays. */
+  const [folded, setFolded] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLDivElement>(null);
 
@@ -52,6 +54,8 @@ export function ModulePanel({
       return true;
     });
   }, [modules, query, filter]);
+
+  useEffect(() => setFolded(false), [activeModuleId, scrollSignal]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -109,6 +113,7 @@ export function ModulePanel({
   }, [activeModuleId, view, visible.length]);
 
   const jump = () => {
+    setFolded(false);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const node = listRef.current?.querySelector<HTMLElement>(`[data-module="${activeModuleId}"]`);
     if (activeModuleId != null && visible.length > WINDOW_AT && listRef.current) {
@@ -194,20 +199,21 @@ export function ModulePanel({
               <div style={windowed ? { position: "absolute", top: tops.rows[start] || 0, left: 0, right: 0 } : undefined}>
                 {slice.map((module) => {
                   const index = modules.findIndex((item) => item.id === module.id) + 1;
-                  const open = module.id === activeModuleId;
+                  const current = module.id === activeModuleId;
+                  const open = current && !folded;
                   return (
-                    <div key={module.id} ref={open ? openRef : undefined}>
+                    <div key={module.id} ref={current ? openRef : undefined}>
                       <ModuleRow
                         moduleId={module.id}
                         index={index}
                         title={module.title}
                         open={open}
-                        current={open}
+                        current={current}
                         complete={module.complete}
                         locked={module.locked}
                         lessons={open ? module.lessons : []}
                         activeLessonId={activeLessonId}
-                        onOpen={() => onSelectModule(module.id)}
+                        onToggle={() => (current ? setFolded(!folded) : onSelectModule(module.id))}
                         onSelectLesson={onSelectLesson}
                       />
                     </div>

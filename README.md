@@ -1,6 +1,6 @@
-<img src="docs/images/logo.svg" width="72" alt="Astralis logo">
+<img src="docs/images/logo.svg" width="72" alt="Astravia logo">
 
-# Project Astralis
+# Project Astravia
 
 A learning platform for institutes. Students learn, take tests and earn certificates. Admins build courses, set papers, grade answers and see how every batch is doing.
 
@@ -14,6 +14,7 @@ Built by **Codewithash27**.
 - Continue the last lesson from the dashboard: text, video, documents and short quizzes
 - Take multiple choice tests and see the score at once
 - Write longer answers and read the teacher's feedback
+- Practise again on questions from quizzes already taken, and plan the days to finish a course
 - Download a certificate for a finished course, with a public page to verify it
 - Buy a course, or add a plan with extra features that works on all courses
 
@@ -21,6 +22,7 @@ Built by **Codewithash27**.
 - Create courses, modules and lessons, and choose who can open them
 - Set a paper in three steps, by typing questions or reading them from a PDF or Word file
 - Grade written answers from one queue
+- Send announcements, and answer questions in the course discussions
 - Manage students and batches, packages and sales
 - Read reports by batch, course, exam, quiz and student
 
@@ -33,6 +35,8 @@ Built by **Codewithash27**.
 | ![Admin dashboard](docs/images/admin-dashboard.webp) | ![Grading](docs/images/grading.webp) |
 | **Exams** | **Reports** |
 | ![Exams](docs/images/exams.webp) | ![Reports](docs/images/reports.webp) |
+
+Everyone can switch between a dark and a light theme from the side menu.
 
 All students, courses and prices in the pictures are invented.
 
@@ -63,6 +67,10 @@ You need Node 22 and PostgreSQL 16.
    ```
    Open http://localhost:5000. `npm run seed` prints the demo logins. It stops if the database already has users, so it cannot overwrite real data by accident.
 
+The demo has four courses (Full Stack, Data Analyst, System Design, Generative AI) and ten invented students on different plans. Video lessons play from YouTube and belong to their channels, so they need an internet connection. The videos are listed in `scripts/demo-courses.ts`.
+
+Updating a database that already has data? Run `npx tsx scripts/upgrade-db.ts` instead of `db:push`. It adds missing tables and gives plans already sold their new features.
+
 These are optional, and the app runs without them:
 
 | Setting | What it turns on |
@@ -80,7 +88,7 @@ npm run build
 
 ## Photo credits
 
-Course covers are CC0 photos by Ilya Pavlov, Serpstat and Jeffrey Betts (StockSnap) and Open Grid Scheduler (Wikimedia Commons).
+Course covers are CC0 photos by Ilya Pavlov and Serpstat (StockSnap) and Open Grid Scheduler (Wikimedia Commons). The Generative AI cover is drawn for this project.
 
 ## License
 

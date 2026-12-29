@@ -2,7 +2,7 @@ import { ASSISTANT } from "@shared/brand";
 import { useState, useRef, useEffect } from "react";
 import {
   Loader2, ArrowUp, ArrowDown, Eraser, Sparkles, Lightbulb, ListChecks, FileText,
-  BookOpen, Library, ShieldCheck, WifiOff,
+  BookOpen, WifiOff,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
@@ -20,12 +20,6 @@ import { QuestionsLeft } from "./questions-left";
  * use and forwards the question to AshGPT. Answers come from the course
  * materials admins upload, with the sources they were taken from.
  */
-
-const TIPS = [
-  "Answers come only from your course materials, so ask about what you're studying.",
-  "Pick one course to keep answers focused on it.",
-  "Follow up: \"explain simpler\", \"give an example\", \"quiz me on this\".",
-];
 
 export function AIChatInterface() {
   const { user } = useAuth();
@@ -77,7 +71,6 @@ export function AIChatInterface() {
   const isFresh = messages.length === 0 && !busy;
   const activeCourse = courses.find((c) => c.id === courseId);
   const topic = activeCourse?.title;
-  const scopeLabel = topic || (courses.length ? "All my courses" : "No courses yet");
   const firstName = user?.firstName || "there";
   const about = topic ? `"${topic}"` : "my courses";
 
@@ -137,39 +130,6 @@ export function AIChatInterface() {
           </div>
         </section>
 
-        <section className="aia-sec">
-          <span className="k">How it works</span>
-          <div className="aia-how">
-            <p>
-              <Library size={15} aria-hidden />
-              <span>
-                <b>From your materials</b>
-                <small>Reads the notes and files of your courses</small>
-              </span>
-            </p>
-            <p>
-              <ShieldCheck size={15} aria-hidden />
-              <span>
-                <b>Shows its sources</b>
-                <small>Tap a source to see the exact passage</small>
-              </span>
-            </p>
-          </div>
-        </section>
-
-        <section className="aia-sec aia-tips">
-          <span className="k">Tips</span>
-          <ul>
-            {TIPS.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-        </section>
-
-        <button type="button" className="aia-clear" onClick={handleClearChat} disabled={messages.length === 0 || busy}>
-          <Eraser size={15} aria-hidden />
-          New conversation
-        </button>
       </aside>
 
       <section className="aia-stage">
@@ -180,10 +140,6 @@ export function AIChatInterface() {
             <strong>
               {ASSISTANT}
             </strong>
-            <span className="aia-pill">
-              {topic ? <BookOpen size={12} aria-hidden /> : <Sparkles size={12} aria-hidden />}
-              {scopeLabel}
-            </span>
           </div>
           <select
             className="aia-ctx-select"
@@ -216,7 +172,7 @@ export function AIChatInterface() {
               <div className="aia-intro">
                 <CopilotRobot form="full" size={136} mood={inputValue ? "open" : "idle"} />
                 <div>
-                  <p className="aia-hello">Hey {firstName},</p>
+                  <p className="aia-hello">Hello {firstName},</p>
                   <h1>What shall we learn today?</h1>
                   <p className="aia-sub">
                     {topic
@@ -299,8 +255,7 @@ export function AIChatInterface() {
           </div>
           {allowance ? <QuestionsLeft {...allowance} /> : null}
           <p className="aia-foot">
-            <kbd>Enter</kbd> to send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · Answers come from your course materials —
-            check the sources.
+            Answers come from your course materials. Check the sources.
           </p>
         </div>
       </section>

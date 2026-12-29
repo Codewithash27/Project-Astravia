@@ -79,16 +79,16 @@ export function AssignCoursesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[600px] gap-0 overflow-hidden rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] [&>button.absolute]:hidden">
+      <DialogContent className="max-w-[600px] gap-0 overflow-hidden rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden">
         <div className="flex items-start gap-4 px-6 pb-5 pt-6">
-          <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-[#D4FF3F] text-[#07070c]">
+          <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl bg-ui-accent text-ui-on">
             <BookOpen className="h-6 w-6" aria-hidden />
           </div>
           <div className="min-w-0 flex-1 pt-0.5">
-            <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium leading-none tracking-[-0.03em] text-[#F3F2FA]">
+            <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium leading-none tracking-[-0.03em] text-ui-ink">
               Assign courses
             </DialogTitle>
-            <DialogDescription className="mt-2 text-sm leading-5 text-[#A3A1B8]">
+            <DialogDescription className="mt-2 text-sm leading-5 text-ui-dim">
               Choose courses for {studentLabel}. Courses from a batch or a payment stay locked.
             </DialogDescription>
           </div>
@@ -96,51 +96,51 @@ export function AssignCoursesDialog({
             type="button"
             aria-label="Close"
             onClick={() => onOpenChange(false)}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#13131E] text-[#F3F2FA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F]"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ui-veil/10 bg-ui-field text-ui-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent"
           >
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
 
-        <div className="border-t border-white/[0.09] bg-[#07070c] px-6 py-4">
+        <div className="border-t border-ui-veil/[0.09] bg-ui-page px-6 py-4">
           <div className="flex items-end justify-between gap-3">
-            <p className="text-[#F3F2FA]">
+            <p className="text-ui-ink">
               <span className="font-[Fraunces,Georgia,serif] text-4xl font-medium leading-none">
                 {selectedIds.length}
               </span>
-              <span className="ml-2 text-sm text-[#A3A1B8]">of {courses.length} selected</span>
+              <span className="ml-2 text-sm text-ui-dim">of {courses.length} selected</span>
             </p>
             {lockedIds.length > 0 ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ffb547]/15 px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#ffb547]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ui-amber/15 px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide text-ui-amber">
                 <Lock className="h-3 w-3" aria-hidden />
                 {lockedIds.length} locked
               </span>
             ) : null}
           </div>
           <div
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-ui-veil/10"
             role="img"
             aria-label={`${ratio}% selected`}
           >
-            <span className="block h-full rounded-full bg-[#D4FF3F]" style={{ width: `${ratio}%` }} />
+            <span className="block h-full rounded-full bg-ui-accent" style={{ width: `${ratio}%` }} />
           </div>
         </div>
 
         <div className="px-6 pt-4">
-          <label className="flex h-[50px] items-center gap-2 rounded-2xl border border-transparent bg-[#13131E] px-4 focus-within:border-[#D4FF3F]">
-            <Search className="h-4 w-4 shrink-0 text-[#a3a1b8]" aria-hidden />
+          <label className="flex h-[50px] items-center gap-2 rounded-2xl border border-transparent bg-ui-field px-4 focus-within:border-ui-accent">
+            <Search className="h-4 w-4 shrink-0 text-ui-dim" aria-hidden />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search course title"
               aria-label="Search courses"
-              className="h-full w-full bg-transparent text-sm text-[#F3F2FA] outline-none placeholder:text-[#a3a1b8]"
+              className="h-full w-full bg-transparent text-sm text-ui-ink outline-none placeholder:text-ui-dim"
             />
           </label>
         </div>
 
         <div className="flex items-center gap-2 px-6 py-3">
-          <div className="flex rounded-full bg-[#13131E] p-1" role="tablist" aria-label="Filter courses">
+          <div className="flex rounded-full bg-ui-field p-1" role="tablist" aria-label="Filter courses">
             {(
               [
                 ["all", "All"],
@@ -154,8 +154,8 @@ export function AssignCoursesDialog({
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`rounded-full px-3 py-1.5 text-xs font-extrabold focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4FF3F] ${
-                  tab === id ? "bg-[#D4FF3F] text-[#07070c]" : "text-[#A3A1B8]"
+                className={`rounded-full px-3 py-1.5 text-xs font-extrabold focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-accent ${
+                  tab === id ? "bg-ui-accent text-ui-on" : "text-ui-dim"
                 }`}
               >
                 {label}
@@ -167,11 +167,11 @@ export function AssignCoursesDialog({
         <div className="max-h-[min(360px,38vh)] space-y-2 overflow-y-auto px-6 pb-4 [scrollbar-width:thin]">
           {isLoading ? (
             [0, 1, 2, 3].map((row) => (
-              <div key={row} className="h-[68px] animate-pulse rounded-2xl bg-[#13131E]" />
+              <div key={row} className="h-[68px] animate-pulse rounded-2xl bg-ui-field" />
             ))
           ) : filtered.length === 0 ? (
             <div className="px-4 py-10 text-center">
-              <p className="font-[Fraunces,Georgia,serif] text-2xl text-[#F3F2FA]">No courses match</p>
+              <p className="font-[Fraunces,Georgia,serif] text-2xl text-ui-ink">No courses match</p>
             </div>
           ) : (
             filtered.map((course) => {
@@ -187,40 +187,40 @@ export function AssignCoursesDialog({
                   aria-checked={isSelected}
                   disabled={isLocked}
                   onClick={() => onToggle(id, !isSelected)}
-                  className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F] ${
+                  className={`flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent ${
                     isLocked
-                      ? "cursor-not-allowed border-white/[0.06] bg-[#0F0F18]"
+                      ? "cursor-not-allowed border-ui-veil/[0.06] bg-ui-card"
                       : isSelected
-                        ? "border-[#D4FF3F]/30 bg-[#D4FF3F]/[0.06] hover:bg-[#D4FF3F]/10"
-                        : "border-white/[0.06] bg-[#0F0F18] hover:bg-[#13131E]"
+                        ? "border-ui-accent/30 bg-ui-accent/[0.06] hover:bg-ui-accent/10"
+                        : "border-ui-veil/[0.06] bg-ui-card hover:bg-ui-field"
                   }`}
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#7C6CFF]/20 text-[#7C6CFF]">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ui-violet/20 text-ui-violet">
                     <BookOpen className="h-4 w-4" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-[#F3F2FA]">{course.title}</span>
+                    <span className="block truncate text-sm font-bold text-ui-ink">{course.title}</span>
                     {course.level ? (
-                      <span className="block truncate text-xs capitalize text-[#a3a1b8]">{course.level}</span>
+                      <span className="block truncate text-xs capitalize text-ui-dim">{course.level}</span>
                     ) : null}
                   </span>
                   {isLocked ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#ffb547]/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#ffb547]">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ui-amber/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-ui-amber">
                       <Lock className="h-3 w-3" aria-hidden />
                       {lockLabel(lockedSources?.[id])}
                     </span>
                   ) : enrolled ? (
-                    <span className="shrink-0 rounded-full bg-[#43D9E8]/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#43D9E8]">
+                    <span className="shrink-0 rounded-full bg-ui-cyan/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-ui-cyan">
                       Enrolled
                     </span>
                   ) : null}
                   <span
                     className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
                       isLocked
-                        ? "bg-[#a3a1b8] text-[#07070c]"
+                        ? "bg-ui-dim text-ui-on"
                         : isSelected
-                          ? "bg-[#D4FF3F] text-[#07070c]"
-                          : "border border-white/15 bg-transparent"
+                          ? "bg-ui-accent text-ui-on"
+                          : "border border-ui-veil/15 bg-transparent"
                     }`}
                     aria-hidden
                   >
@@ -232,17 +232,17 @@ export function AssignCoursesDialog({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-white/[0.09] bg-[#07070c] px-6 py-4">
+        <div className="flex items-center justify-between gap-3 border-t border-ui-veil/[0.09] bg-ui-page px-6 py-4">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs font-extrabold">
             {unchanged ? (
-              <span className="text-[#a3a1b8]">No changes yet</span>
+              <span className="text-ui-dim">No changes yet</span>
             ) : (
               <>
                 {toAdd > 0 ? (
-                  <span className="rounded-full bg-[#D4FF3F]/[0.12] px-2.5 py-1 text-[#D4FF3F]">+{toAdd} to add</span>
+                  <span className="rounded-full bg-ui-accent/[0.12] px-2.5 py-1 text-ui-accent">+{toAdd} to add</span>
                 ) : null}
                 {toRemove > 0 ? (
-                  <span className="rounded-full bg-red-500/[0.12] px-2.5 py-1 text-red-300">−{toRemove} to remove</span>
+                  <span className="rounded-full bg-ui-rose/[0.12] px-2.5 py-1 text-ui-rose">−{toRemove} to remove</span>
                 ) : null}
               </>
             )}
@@ -251,7 +251,7 @@ export function AssignCoursesDialog({
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="h-12 min-w-[44px] rounded-full border border-white/[0.09] bg-[#0F0F18] px-5 text-sm font-extrabold text-[#F3F2FA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F]"
+              className="h-12 min-w-[44px] rounded-full border border-ui-veil/[0.09] bg-ui-card px-5 text-sm font-extrabold text-ui-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent"
             >
               Cancel
             </button>
@@ -259,7 +259,7 @@ export function AssignCoursesDialog({
               type="button"
               onClick={onSave}
               disabled={isLoading || isSaving || unchanged}
-              className="inline-flex h-12 min-w-[44px] items-center gap-2 rounded-full bg-[#D4FF3F] px-5 text-sm font-extrabold text-[#07070c] hover:bg-[#E4FF7A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-12 min-w-[44px] items-center gap-2 rounded-full bg-ui-accent px-5 text-sm font-extrabold text-ui-on hover:bg-ui-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isSaving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
               {isSaving ? "Saving…" : "Save enrollments"}

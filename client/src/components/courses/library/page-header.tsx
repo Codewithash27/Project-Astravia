@@ -1,13 +1,16 @@
+import type { ReactNode } from "react";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { Menu, Plus, Search } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSidebar } from "@/hooks/use-sidebar";
 
 type PageHeaderProps = {
-  search: string;
-  onSearch: (value: string) => void;
+  /** Leave both out when the search sits with the list itself. */
+  search?: string;
+  onSearch?: (value: string) => void;
   variant?: "admin" | "student";
   onCreate?: () => void;
+  children?: ReactNode;
 };
 
 export function PageHeader({
@@ -15,13 +18,14 @@ export function PageHeader({
   onSearch,
   variant = "admin",
   onCreate,
+  children,
 }: PageHeaderProps) {
   const isMobile = useIsMobile();
   const { setMobileOpen } = useSidebar();
   const student = variant === "student";
 
   return (
-    <div className="lib-head">
+    <div className="lib-head page-band">
       <div>
         <div className="lib-crumb">
           {isMobile && (
@@ -49,6 +53,7 @@ export function PageHeader({
         </h1>
       </div>
       <div className="lib-tools">
+        {onSearch ? (
         <label className="lib-search">
           <Search strokeWidth={2} aria-hidden />
           <input
@@ -58,10 +63,12 @@ export function PageHeader({
             aria-label={student ? "Search your courses" : "Search courses"}
           />
         </label>
+        ) : null}
         {!student && onCreate ? (
           <HeaderIconButton label="New course" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={onCreate} />
         ) : null}
       </div>
+      {children}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import {
   batchCourses, type BatchCourse, type InsertBatchCourse,
   batchEnrollments, type BatchEnrollment, type InsertBatchEnrollment,
   lessonProgress, type LessonProgress, type InsertLessonProgress,
-  quizAttempts,
+  quizAttempts, notifications, studyPlans, forumThreads, forumReplies,
   themeTemplates, type ThemeTemplate, type InsertThemeTemplate,
   accessGrants,
   moduleOverrides
@@ -112,7 +112,7 @@ export interface IStorage {
   resetExamAttemptsForUsers(examId: number, userIds: number[]): Promise<number>;
   getAllExamAttemptsForAdmin(tenantId: number): Promise<any[]>;
   countAttemptsToGrade(tenantId: number): Promise<number>;
-  gradeExamAttempt(attemptId: number, feedback: string, tenantId: number): Promise<ExamAttempt>;
+  gradeExamAttempt(attemptId: number, grade: { feedback: string; score: number; maxScore: number }, tenantId: number): Promise<ExamAttempt>;
   getStudentExamResults(userId: number): Promise<any[]>;
   
   // Activity log operations
@@ -218,6 +218,9 @@ export class DatabaseStorage implements IStorage {
     // Delete lesson progress
     await db.delete(lessonProgress).where(eq(lessonProgress.userId, id));
     await db.delete(quizAttempts).where(eq(quizAttempts.userId, id));
+    await db.delete(notifications).where(eq(notifications.userId, id));
+    await db.delete(studyPlans).where(eq(studyPlans.userId, id));
+    // Their questions and replies stay in Discussions as "Deleted user", so classmates keep the answers
     
     // Delete exam attempts
     await db.delete(examAttempts).where(eq(examAttempts.userId, id));
@@ -337,6 +340,11 @@ export class DatabaseStorage implements IStorage {
   async deleteCourse(id: number): Promise<boolean> {
     await db.delete(accessGrants).where(eq(accessGrants.courseId, id));
     await db.delete(moduleOverrides).where(eq(moduleOverrides.courseId, id));
+    await db.delete(studyPlans).where(eq(studyPlans.courseId, id));
+    await db.delete(forumReplies).where(
+      inArray(forumReplies.threadId, db.select({ id: forumThreads.id }).from(forumThreads).where(eq(forumThreads.courseId, id)))
+    );
+    await db.delete(forumThreads).where(eq(forumThreads.courseId, id));
     const result = await db.delete(courses).where(eq(courses.id, id));
     return result.rowCount ? result.rowCount > 0 : false;
   }
@@ -749,7 +757,7 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async gradeExamAttempt(attemptId: number, feedback: string, tenantId: number): Promise<ExamAttempt> {
+  async gradeExamAttempt(attemptId: number, grade: { feedback: string; score: number; maxScore: number }, tenantId: number): Promise<ExamAttempt> {
     // First verify the attempt exists and belongs to the correct tenant
     const attempt = await db.select({
       attemptId: examAttempts.id,
@@ -765,10 +773,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     const [updatedAttempt] = await db.update(examAttempts)
-      .set({
-        feedback,
-        reviewedAt: new Date()
-      })
+      .set({ ...grade, reviewedAt: new Date() })
       .where(eq(examAttempts.id, attemptId))
       .returning();
     
@@ -1406,7 +1411,7 @@ export class MemStorage implements IStorage {
     throw new Error("MemStorage is no longer used. Please use DatabaseStorage instead.");
   }
 
-  async gradeExamAttempt(attemptId: number, feedback: string, tenantId: number): Promise<ExamAttempt> {
+  async gradeExamAttempt(attemptId: number, grade: { feedback: string; score: number; maxScore: number }, tenantId: number): Promise<ExamAttempt> {
     throw new Error("MemStorage is no longer used. Please use DatabaseStorage instead.");
   }
 

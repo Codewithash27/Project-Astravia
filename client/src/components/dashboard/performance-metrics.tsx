@@ -50,7 +50,7 @@ export default function PerformanceMetrics({
   return (
     <Card
       className={cn(
-        "border border-white/20 bg-white/70 shadow-xl backdrop-blur-sm",
+        "border border-ui-veil/20 bg-ui-veil/70 shadow-xl backdrop-blur-sm",
         fillHeight && "flex h-full min-h-0 flex-col overflow-hidden",
         className
       )}
@@ -125,7 +125,7 @@ export default function PerformanceMetrics({
               variant="outline"
               size="sm"
               className={cn(
-                "group mt-3 w-full shrink-0 rounded-xl border-gray-300 bg-white/50 text-sm font-medium text-gray-700"
+                "group mt-3 w-full shrink-0 rounded-xl border-gray-300 bg-ui-veil/50 text-sm font-medium text-gray-700"
               )}
               asChild
             >

@@ -748,3 +748,73 @@ export const session = pgTable("session", {
     expireIdx: index("idx_session_expire").on(table.expire),
   };
 });
+// ---------- Announcements and notifications (server/notifications.ts) ----------
+
+export const announcements = pgTable("announcements", {
+  id: serial("id").primaryKey(),
+  tenantId: integer("tenant_id").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  audience: text("audience").$type<"all" | "batch" | "course">().notNull(),
+  /** Batch or course id; null for everyone. */
+  targetId: integer("target_id"),
+  createdBy: integer("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  tenantIdx: index("announcements_tenant_idx").on(t.tenantId),
+}));
+
+/** One row per person, so each keeps their own read mark. */
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  kind: text("kind").$type<"announcement" | "exam" | "result" | "reply">().notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull().default(""),
+  /** Page inside the app to open; null when there is nothing to open. */
+  link: text("link"),
+  announcementId: integer("announcement_id"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  userIdx: index("notifications_user_idx").on(t.userId, t.id),
+  announcementIdx: index("notifications_announcement_idx").on(t.announcementId),
+}));
+
+// ---------- Study plan (shared/study-plan.ts spreads the lessons) ----------
+
+export const studyPlans = pgTable("study_plans", {
+  userId: integer("user_id").notNull(),
+  courseId: integer("course_id").notNull(),
+  targetDate: date("target_date").notNull(),
+  /** Weekdays to study on, 0 = Sunday. */
+  days: jsonb("days").$type<number[]>().notNull(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.userId, t.courseId] }),
+}));
+
+// ---------- Discussion forum (server/forum.ts) ----------
+
+export const forumThreads = pgTable("forum_threads", {
+  id: serial("id").primaryKey(),
+  courseId: integer("course_id").notNull(),
+  userId: integer("user_id").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  /** The reply that answered it, picked by the asker or a teacher. */
+  answerId: integer("answer_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastActivityAt: timestamp("last_activity_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  courseIdx: index("forum_threads_course_idx").on(t.courseId, t.lastActivityAt),
+}));
+
+export const forumReplies = pgTable("forum_replies", {
+  id: serial("id").primaryKey(),
+  threadId: integer("thread_id").notNull(),
+  userId: integer("user_id").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  threadIdx: index("forum_replies_thread_idx").on(t.threadId, t.id),
+}));

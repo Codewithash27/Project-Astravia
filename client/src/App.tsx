@@ -27,6 +27,7 @@ import AdminGrading from "@/pages/admin/grading";
 import AdminCourseMaterials from "@/pages/admin/course-materials";
 import AdminCertificates from "@/pages/admin/certificates";
 import AdminPackages from "@/pages/admin/packages";
+import AdminAnnouncements from "@/pages/admin/announcements";
 import AdminThemeStudio from "@/pages/admin/theme-studio";
 import { ThemeProvider } from "@/theme";
 
@@ -40,6 +41,10 @@ import StudentResults from "@/pages/student/results";
 import StudentProfile from "@/pages/student/profile";
 import StudentAIAssistant from "@/pages/student/ai-assistant";
 import StudentCertificates from "@/pages/student/certificates";
+import StudentNotifications from "@/pages/student/notifications";
+import StudentPractice from "@/pages/student/practice";
+import StudentStudyPlan from "@/pages/student/study-plan";
+import Discussions from "@/pages/discussions";
 import VerifyCertificate from "@/pages/verify-certificate";
 import { ForgotPasswordPage, ResetPasswordPage } from "@/pages/reset-password";
 import StudentTakeQuiz from "@/pages/student/take-quiz";
@@ -72,6 +77,7 @@ function Router() {
       <ProtectedRoute path="/admin/grading" component={AdminGrading} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/course-materials" component={AdminCourseMaterials} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/certificates" component={AdminCertificates} roles={["admin", "superadmin"]} />
+      <ProtectedRoute path="/admin/announcements" component={AdminAnnouncements} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/theme-studio" component={AdminThemeStudio} roles={["admin", "superadmin"]} />
       <ProtectedRoute path="/admin/profile" component={AdminProfile} roles={["admin", "superadmin"]} />
 
@@ -87,6 +93,12 @@ function Router() {
       <ProtectedRoute path="/student/ai-assistant" component={StudentAIAssistant} roles={["student"]} />
       <ProtectedRoute path="/student/certificates" component={StudentCertificates} roles={["student"]} />
       <ProtectedRoute path="/student/profile" component={StudentProfile} roles={["student"]} />
+      <ProtectedRoute path="/student/notifications" component={StudentNotifications} roles={["student"]} />
+      <ProtectedRoute path="/student/practice" component={StudentPractice} roles={["student"]} />
+      <ProtectedRoute path="/student/study-plan" component={StudentStudyPlan} roles={["student"]} />
+
+      {/* Students and teachers */}
+      <ProtectedRoute path="/discussions/:id?" component={Discussions} roles={["student", "admin", "superadmin"]} />
 
       {/* Fallback to 404 */}
       <Route component={NotFound} />

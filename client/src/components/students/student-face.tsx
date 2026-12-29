@@ -44,7 +44,7 @@ export function StudentFace({
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full font-extrabold text-[#07070c]",
+        "flex shrink-0 items-center justify-center rounded-full font-extrabold text-ui-on",
         SIZES[size],
         className
       )}

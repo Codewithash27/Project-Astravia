@@ -70,7 +70,7 @@ export default function UpcomingExams({
   return (
     <Card
       className={cn(
-        "border border-white/20 bg-white/70 shadow-xl backdrop-blur-sm",
+        "border border-ui-veil/20 bg-ui-veil/70 shadow-xl backdrop-blur-sm",
         fillHeight && "flex h-full min-h-0 flex-col overflow-hidden",
         className
       )}
@@ -114,7 +114,7 @@ export default function UpcomingExams({
                 <button
                   key={exam.id}
                   type="button"
-                  className="w-full rounded-xl border border-gray-200/60 bg-white/60 p-2.5 text-left transition hover:border-gray-300 hover:shadow-sm"
+                  className="w-full rounded-xl border border-gray-200/60 bg-ui-veil/60 p-2.5 text-left transition hover:border-gray-300 hover:shadow-sm"
                   onClick={() => {
                     window.location.href = examListHref;
                   }}

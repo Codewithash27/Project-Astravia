@@ -28,7 +28,7 @@ export function ActionTooltip({
         <TooltipContent
           side={side}
           className={cn(
-            "rounded-lg border-border bg-[#1A202C] px-2.5 py-1 text-xs font-medium text-white shadow-md",
+            "rounded-lg border-border bg-ui-ink px-2.5 py-1 text-xs font-medium text-ui-page shadow-md",
             className
           )}
         >

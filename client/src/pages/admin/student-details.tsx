@@ -29,7 +29,7 @@ import {
   ArrowUpRight,
   Layers,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { getProfilePhotoSrc } from "@/lib/profile-photo";
 
@@ -310,7 +310,6 @@ export default function StudentDetailsPage() {
     level === "Beginner" ? "lime" : level === "Intermediate" ? "cyan" : "violet";
 
   const facts = [
-    { icon: User, label: "Username", value: student.username },
     { icon: Phone, label: "Mobile", value: student.mobileNumber },
     ...(student.gender ? [{ icon: User, label: "Gender", value: student.gender }] : []),
     {
@@ -343,7 +342,7 @@ export default function StudentDetailsPage() {
   return (
     <DashboardLayout>
       <div className="dsh res sdt">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div className="bdt-headline">
             <div className="bdt-titlerow">
               <MobileMenuButton />
@@ -369,21 +368,13 @@ export default function StudentDetailsPage() {
 
         <div className="sdt-grid">
           <aside className="dsh-card sdt-profile">
-            <div className="sdt-id">
-              <Avatar className="sdt-avatar">
-                {student.profilePhoto ? (
+            {student.profilePhoto ? (
+              <div className="sdt-id">
+                <Avatar className="sdt-avatar">
                   <AvatarImage src={getProfilePhotoSrc(student.profilePhoto) || undefined} alt={fullName} />
-                ) : null}
-                <AvatarFallback className="sdt-avatar-fb">
-                  {student.firstName.charAt(0)}
-                  {student.lastName.charAt(0)}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <strong>{fullName}</strong>
-                <small>{student.schoolCollege || "Student"}</small>
+                </Avatar>
               </div>
-            </div>
+            ) : null}
 
             <div className="sdt-pass">
               <span className="k">

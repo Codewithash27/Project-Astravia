@@ -5,6 +5,7 @@ import { Link, useLocation } from "wouter";
 import { BrandWordmark, BrandGlyph } from "@/components/brand/BrandMark";
 import {
   BarChart3,
+  Bell,
   LogOut,
   Bot,
   ChevronDown,
@@ -13,12 +14,18 @@ import {
   GraduationCap,
   KeyRound,
   LayoutDashboard,
+  Megaphone,
+  MessagesSquare,
+  Moon,
   ShoppingBag,
+  Sun,
   UserRound,
   Users,
   X,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useColorTheme } from "@/lib/color-theme";
+import { useUnread } from "@/hooks/use-unread";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -80,7 +87,7 @@ function useNavPill(deps: unknown[]) {
       const box = row.getBoundingClientRect();
       const base = el.getBoundingClientRect();
       lastPill = {
-        top: box.top - base.top,
+        top: box.top - base.top + el.scrollTop,
         left: box.left - base.left,
         width: box.width,
         height: box.height,
@@ -116,12 +123,12 @@ function openSections(items: NavItemData[], location: string) {
   return open;
 }
 
-function CountBadge({ count }: { count: number }) {
+function CountBadge({ count, text }: { count: number; text: string }) {
   if (!count) return null;
   return (
     <span className="rail-count">
       {count > 99 ? "99+" : count}
-      <span className="sr-only"> to grade</span>
+      <span className="sr-only"> {text}</span>
     </span>
   );
 }
@@ -130,11 +137,32 @@ function RailIcon({ children }: { children: ReactNode }) {
   return <span className="rail-icon">{children}</span>;
 }
 
+/** Says what a click switches to, like the other rows say where they lead. */
+function ThemeRow({ collapsed }: { collapsed: boolean }) {
+  const { theme, toggle } = useColorTheme();
+  const label = theme === "dark" ? "Light theme" : "Dark theme";
+  const button = (
+    <button type="button" className="ni" onClick={toggle} aria-label={collapsed ? label : undefined}>
+      <RailIcon>{theme === "dark" ? <Sun aria-hidden /> : <Moon aria-hidden />}</RailIcon>
+      {!collapsed && <span className="ni-label">{label}</span>}
+    </button>
+  );
+  if (!collapsed) return button;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function NavItem({
   href,
   label,
   icon,
   active,
+  count = 0,
+  countText = "",
   collapsed,
   onNavigate,
 }: {
@@ -142,6 +170,8 @@ function NavItem({
   label: string;
   icon: ReactNode;
   active: boolean;
+  count?: number;
+  countText?: string;
   collapsed: boolean;
   onNavigate: () => void;
 }) {
@@ -154,6 +184,7 @@ function NavItem({
     >
       {icon}
       {!collapsed && <span className="ni-label">{label}</span>}
+      <CountBadge count={count} text={countText} />
     </Link>
   );
 
@@ -206,7 +237,7 @@ function NavGroup({
           )}
         </>
       )}
-      {(collapsed || !open) && <CountBadge count={count} />}
+      {(collapsed || !open) && <CountBadge count={count} text="to grade" />}
     </button>
   );
 
@@ -291,6 +322,26 @@ export default function Sidebar({
           ],
         },
         {
+          id: "announcements",
+          label: "Announcements",
+          href: "/admin/announcements",
+          icon: (
+            <RailIcon>
+              <Megaphone strokeWidth={2} />
+            </RailIcon>
+          ),
+        },
+        {
+          id: "discussions",
+          label: "Discussions",
+          href: "/discussions",
+          icon: (
+            <RailIcon>
+              <MessagesSquare strokeWidth={2} />
+            </RailIcon>
+          ),
+        },
+        {
           id: "packages",
           label: "Packages & Sales",
           href: "/admin/packages",
@@ -345,10 +396,32 @@ export default function Sidebar({
         ),
         children: [
           { id: "my-courses", label: "My Courses", href: "/student/my-courses" },
+          { id: "study-plan", label: "Study plan", href: "/student/study-plan" },
+          { id: "practice", label: "Practice test", href: "/student/practice" },
           { id: "upcoming", label: "Upcoming Exams", href: "/student/upcoming-exams" },
           { id: "results", label: "Results & Progress", href: "/student/results" },
           { id: "certificates", label: "Certificates", href: "/student/certificates" },
         ],
+      },
+      {
+        id: "discussions",
+        label: "Discussions",
+        href: "/discussions",
+        icon: (
+          <RailIcon>
+            <MessagesSquare strokeWidth={2} />
+          </RailIcon>
+        ),
+      },
+      {
+        id: "notifications",
+        label: "Notifications",
+        href: "/student/notifications",
+        icon: (
+          <RailIcon>
+            <Bell strokeWidth={2} />
+          </RailIcon>
+        ),
       },
       ...(hasShop
         ? [
@@ -398,7 +471,17 @@ export default function Sidebar({
     queryFn: async () => (await apiRequest("GET", "/api/admin/exam-attempts/to-grade")).json(),
     enabled: isAdmin,
   });
-  const counts: Record<string, number> = { grading: toGrade?.count ?? 0 };
+  const { data: waiting } = useQuery<{ count: number }>({
+    queryKey: ["/api/forum/waiting"],
+    enabled: isAdmin,
+    refetchInterval: 60_000,
+  });
+  const unread = useUnread();
+  const counts: Record<string, number> = {
+    grading: toGrade?.count ?? 0,
+    discussions: waiting?.count ?? 0,
+    notifications: unread,
+  };
 
   const { nav, pill } = useNavPill([location, collapsed, isMobile, expandedSections, !!user]);
 
@@ -463,7 +546,7 @@ export default function Sidebar({
                   aria-current={active ? "page" : undefined}
                 >
                   {child.label}
-                  <CountBadge count={counts[child.id] ?? 0} />
+                  <CountBadge count={counts[child.id] ?? 0} text="to grade" />
                 </Link>
               );
             })}
@@ -480,6 +563,8 @@ export default function Sidebar({
           label={item.label}
           icon={item.icon}
           active={collapsed ? selfActive || childActive : selfActive}
+          count={counts[item.id] ?? 0}
+          countText={item.id === "discussions" ? "waiting for a teacher" : "new"}
           collapsed={collapsed}
           onNavigate={handleNavigate}
         />
@@ -532,9 +617,9 @@ export default function Sidebar({
       <TooltipProvider delayDuration={0}>
         <nav ref={nav} className="rail-nav" aria-label="Workspace">
           {pill ? <span className="rail-pill" style={pill} aria-hidden /> : null}
-          {!collapsed && <div className="k">Workspace</div>}
           {renderItems(mainItems)}
           <div className="rail-spacer" />
+          <ThemeRow collapsed={collapsed} />
           {footItems.length > 0 && (
             <>
               {!collapsed && <div className="k">Studio</div>}

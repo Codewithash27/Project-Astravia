@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from "react";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { ActivityTimeline } from "@/components/dashboard/ActivityTimeline";
-import { CourseGauge } from "@/components/dashboard/CourseGauge";
 import { CourseRow } from "@/components/dashboard/CourseRow";
 import { DashSkeleton, DashboardShell, EmptyNote } from "@/components/dashboard/DashboardShell";
 import { examPhase, examWhen } from "@shared/exam-window";
@@ -124,20 +123,6 @@ export default function StudentDashboard() {
     "S";
 
   // Real course completion for this student
-  const coursePerformance = useMemo(
-    () =>
-      enrolledCourses.map((course) => {
-        const enrollment = enrollments.find(
-          (e) => Number(e.courseId) === Number(course.id)
-        );
-        return {
-          name: course.title,
-          percentage: Math.min(100, Math.max(0, Number(enrollment?.progress || 0))),
-        };
-      }),
-    [enrolledCourses, enrollments]
-  );
-
   // Upcoming exams = exams for assigned courses (from API), prefer open / not finished
   const upcomingExams = useMemo(() => {
     const completedExamIds = new Set(
@@ -350,7 +335,6 @@ export default function StudentDashboard() {
     return (open.length > 0 ? open : upcomingExams).slice(0, 3);
   }, [upcomingExams]);
 
-  const gaugeTones = ["green", "violet", "cyan"] as const;
   const firstName = getFirstName(`${user?.firstName || ""} ${user?.lastName || ""}`.trim() || user?.username || "there");
   const loadingCourses = isLoadingEnrollments || isLoadingCourses;
   const loadingExams = isLoadingExams || isLoadingAttempts;
@@ -359,7 +343,6 @@ export default function StudentDashboard() {
     <DashboardLayout>
       <DashboardShell>
         <PageGreeting
-          workspace="Student"
           greeting={getTimeGreeting().text}
           firstName={firstName}
           photo={getProfilePhotoSrc(user?.profilePhoto)}
@@ -381,15 +364,11 @@ export default function StudentDashboard() {
                   caption="Average progress"
                   label="Average progress"
                 />
-                <p className="dsh-foot">
-                  {enrolledCourses.length} courses
-                  <span>{completedCoursesCount} completed</span>
-                </p>
               </>
             )}
           </article>
 
-          <div className="dsh-stack">
+          <div className="dsh-stack sdb">
             <div className="dsh-kpis">
               {loadingCourses || loadingExams ? (
                 <>
@@ -410,22 +389,31 @@ export default function StudentDashboard() {
             </div>
             <article className="dsh-card">
               <div className="dsh-card-head">
-                <h2>Course performance</h2>
+                <h2>My courses</h2>
+                <Link href="/student/my-courses">All courses →</Link>
               </div>
               {loadingCourses ? (
                 <DashSkeleton />
-              ) : coursePerformance.length === 0 ? (
-                <EmptyNote>No courses assigned yet. Ask your administrator.</EmptyNote>
+              ) : enrolledCourses.length === 0 ? (
+                <EmptyNote>
+                  No courses assigned yet. Ask your administrator.
+                </EmptyNote>
               ) : (
-                <div className="dsh-gauges">
-                  {coursePerformance.slice(0, 3).map((course, index) => (
-                    <CourseGauge
-                      key={course.name}
-                      name={course.name}
-                      percentage={course.percentage}
-                      tone={gaugeTones[index % 3]}
+                <div className="dsh-scroll">
+                {enrolledCourses.slice(0, 3).map((course: any, index: number) => {
+                  const enrollment = enrollments.find((item) => Number(item.courseId) === Number(course.id));
+                  return (
+                    <CourseRow
+                      key={course.id}
+                      href={`/student/my-courses/${course.id}`}
+                      title={course.title}
+                      progress={Number(enrollment?.progress || 0)}
+                      thumbnail={getCourseThumbnailSrc(course.thumbnail)}
+                      tone={index}
+                      level={course.difficulty}
                     />
-                  ))}
+                  );
+                })}
                 </div>
               )}
             </article>
@@ -433,37 +421,6 @@ export default function StudentDashboard() {
         </div>
 
         <div className="dsh-row b sdb">
-          <article className="dsh-card">
-            <div className="dsh-card-head">
-              <h2>My courses</h2>
-              <Link href="/student/my-courses">All courses →</Link>
-            </div>
-            {loadingCourses ? (
-              <DashSkeleton />
-            ) : enrolledCourses.length === 0 ? (
-              <EmptyNote>
-                No courses assigned yet. Ask your administrator.
-              </EmptyNote>
-            ) : (
-              <div className="dsh-scroll">
-              {enrolledCourses.slice(0, 3).map((course: any, index: number) => {
-                const enrollment = enrollments.find((item) => Number(item.courseId) === Number(course.id));
-                return (
-                  <CourseRow
-                    key={course.id}
-                    href={`/student/my-courses/${course.id}`}
-                    title={course.title}
-                    progress={Number(enrollment?.progress || 0)}
-                    thumbnail={getCourseThumbnailSrc(course.thumbnail)}
-                    tone={index}
-                    level={course.difficulty}
-                  />
-                );
-              })}
-              </div>
-            )}
-          </article>
-
           <article className="dsh-card">
             <div className="dsh-card-head">
               <h2>Upcoming exams</h2>

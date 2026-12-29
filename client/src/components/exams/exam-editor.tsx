@@ -701,7 +701,7 @@ export default function ExamEditor({
           <div className="ced-main min-h-0 flex-1">
             {isLoading ? (
               <div className="flex h-48 flex-1 items-center justify-center">
-                <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#D4FF3F] border-t-transparent" />
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-ui-accent border-t-transparent" />
               </div>
             ) : (
               <>
@@ -880,7 +880,7 @@ export default function ExamEditor({
                       <FormItem>
                         <FormLabel className="k">Opens on (optional)</FormLabel>
                         <FormControl>
-                          <Input type="datetime-local" className="ced-input [color-scheme:dark]" disabled={isSaving} {...field} />
+                          <Input type="datetime-local" className="ced-input [color-scheme:var(--scheme)]" disabled={isSaving} {...field} />
                         </FormControl>
                         <p className="exd-hint">Empty: open as soon as it is published.</p>
                         <FormMessage />
@@ -895,7 +895,7 @@ export default function ExamEditor({
                       <FormItem>
                         <FormLabel className="k">Last time to start (optional)</FormLabel>
                         <FormControl>
-                          <Input type="datetime-local" className="ced-input [color-scheme:dark]" disabled={isSaving} {...field} />
+                          <Input type="datetime-local" className="ced-input [color-scheme:var(--scheme)]" disabled={isSaving} {...field} />
                         </FormControl>
                         <p className="exd-hint">Anyone already writing gets their full time.</p>
                         <FormMessage />
@@ -996,21 +996,21 @@ export default function ExamEditor({
                     <div className="exd-drop">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-start gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D4FF3F]/15 text-[#D4FF3F]">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-ui-accent/15 text-ui-accent">
                             <FileText className="h-5 w-5" />
                           </div>
                           <div>
-                            <p className="text-sm font-bold text-[#F3F2FA]">
+                            <p className="text-sm font-bold text-ui-ink">
                               {pdfFileName || "No file selected"}
                             </p>
-                            <p className="text-[14px] text-[#A3A1B8]">PDF or Word, including images in the file.</p>
+                            <p className="text-[14px] text-ui-dim">PDF or Word, including images in the file.</p>
                             {examType === "mcq" && (
-                              <p className="mt-1 text-[14px] text-[#A3A1B8]">
+                              <p className="mt-1 text-[14px] text-ui-dim">
                                 Number each question, write A) B) C) D), then Answer: B
                               </p>
                             )}
                             {pdfPool.length > 0 && (
-                              <p className="mt-2 text-[12px] font-bold uppercase tracking-[0.14em] text-[#3DDC97]">
+                              <p className="mt-2 text-[12px] font-bold uppercase tracking-[0.14em] text-ui-green">
                                 {pdfPool.length} questions found
                               </p>
                             )}
@@ -1067,7 +1067,7 @@ export default function ExamEditor({
                                   }
                                 />
                               </FormControl>
-                              <FormDescription className="text-[14px] text-[#A3A1B8]">
+                              <FormDescription className="text-[14px] text-ui-dim">
                                 Up to {pdfPool.length} from this file.
                               </FormDescription>
                               <FormMessage />
@@ -1123,7 +1123,7 @@ export default function ExamEditor({
                     {examType === "mcq" && (
                       <div className="mt-4 space-y-2">
                         <FormLabel className="k">Options</FormLabel>
-                        <p className="mb-2 text-[14px] text-[#A3A1B8]">
+                        <p className="mb-2 text-[14px] text-ui-dim">
                           Write at least two. Tap the letter to mark the correct one.
                         </p>
                         {(question.options ?? DEFAULT_MCQ_OPTIONS).map((opt, optIdx) => (
@@ -1184,13 +1184,13 @@ export default function ExamEditor({
                       <div className="mb-2 flex items-center justify-between">
                         <p className="k">Diagram</p>
                         {question.imageUrl ? (
-                          <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#3DDC97]">Attached</span>
+                          <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-ui-green">Attached</span>
                         ) : null}
                       </div>
 
                       {question.imageUrl ? (
                         <div className="space-y-3">
-                          <div className="inline-block overflow-hidden rounded-2xl border border-white/10 bg-[#07070c] p-2">
+                          <div className="inline-block overflow-hidden rounded-2xl border border-ui-veil/10 bg-ui-page p-2">
                             <img
                               src={question.imageUrl}
                               alt={`Question ${questionIndex + 1} diagram`}
@@ -1251,24 +1251,24 @@ export default function ExamEditor({
                               }}
                             />
                           </label>
-                          <p className="mt-2 text-[14px] text-[#A3A1B8]">PNG, JPG, or WEBP. It shows with the question.</p>
+                          <p className="mt-2 text-[14px] text-ui-dim">PNG, JPG, or WEBP. It shows with the question.</p>
                         </div>
                       )}
                     </div>
 
                     {examType === "theory" && question.modelAnswer ? (
-                      <p className="mt-3 rounded-2xl bg-[#13131E] px-3 py-2 text-[14px] text-[#A3A1B8]">
-                        <span className="font-bold text-[#F3F2FA]">Model answer: </span>
+                      <p className="mt-3 rounded-2xl bg-ui-field px-3 py-2 text-[14px] text-ui-dim">
+                        <span className="font-bold text-ui-ink">Model answer: </span>
                         {question.modelAnswer}
                       </p>
                     ) : examType === "theory" &&
                       question.options &&
                       question.options.filter((o) => o.trim()).length >= 2 ? (
-                      <p className="mt-3 rounded-2xl border border-[#FFB547]/40 bg-[#FFB547]/10 px-3 py-2 text-[14px] text-[#FFB547]">
+                      <p className="mt-3 rounded-2xl border border-ui-amber/40 bg-ui-amber/10 px-3 py-2 text-[14px] text-ui-amber">
                         These options will be added to the question text when you save.
                       </p>
                     ) : examType === "theory" ? (
-                      <p className="mt-3 text-[14px] text-[#A3A1B8]">Students write their answer.</p>
+                      <p className="mt-3 text-[14px] text-ui-dim">Students write their answer.</p>
                     ) : null}
                   </div>
                 ))}

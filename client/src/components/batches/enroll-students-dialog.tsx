@@ -136,7 +136,7 @@ export default function EnrollStudentsDialog({
       tone={tone}
       title={glass ? "Enroll students" : "Enroll Students"}
       description="Select students for this batch. They will also be enrolled in all courses linked to the batch."
-      icon={<GraduationCap className={glass ? undefined : "h-7 w-7 text-white"} />}
+      icon={<GraduationCap className={glass ? undefined : "h-7 w-7"} />}
       maxWidth="max-w-2xl"
       footer={
         <CreateFormFooter
@@ -156,7 +156,7 @@ export default function EnrollStudentsDialog({
       <div className="space-y-4">
         {(batchName || courseTitle) && (
           <FormSection tone={tone} title="Selected batch">
-            <p className={cn("text-sm", glass ? "font-semibold text-[#F3F2FA]" : "text-[#4A5568]")}>
+            <p className={cn("text-sm", glass ? "font-semibold text-ui-ink" : "text-ui-dim")}>
               {[batchName, courseTitle].filter(Boolean).join(" — ")}
             </p>
           </FormSection>
@@ -173,17 +173,17 @@ export default function EnrollStudentsDialog({
             </div>
           ) : students.length === 0 ? (
             <div className="py-8 text-center">
-              <Users className="mx-auto mb-3 h-10 w-10 text-[#A0AEC0]" />
+              <Users className="mx-auto mb-3 h-10 w-10 text-ui-dim" />
               <p className="text-sm text-muted-foreground">No students available</p>
             </div>
           ) : (
             <div
               className={cn(
                 "max-h-[320px] overflow-y-auto overflow-x-hidden rounded-xl border",
-                glass ? "border-white/[0.07] bg-[#0F0F18]" : "border-border bg-white"
+                glass ? "border-ui-veil/[0.07] bg-ui-card" : "border-border bg-ui-card"
               )}
             >
-              <ul className={cn("divide-y", glass ? "divide-white/[0.06]" : "divide-border/80")}>
+              <ul className={cn("divide-y", glass ? "divide-ui-veil/[0.06]" : "divide-border/80")}>
                 {availableStudents.map((student) => {
                   const checked = selectedStudents.includes(student.id);
                   return (
@@ -191,8 +191,8 @@ export default function EnrollStudentsDialog({
                       <label
                         className={cn(
                           "flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors",
-                          glass ? "hover:bg-white/[0.04]" : "hover:bg-muted/70",
-                          checked && (glass ? "bg-[#D4FF3F]/[0.07]" : "bg-primary/5")
+                          glass ? "hover:bg-ui-veil/[0.04]" : "hover:bg-muted/70",
+                          checked && (glass ? "bg-ui-accent/[0.07]" : "bg-primary/5")
                         )}
                       >
                         <Checkbox
@@ -200,17 +200,17 @@ export default function EnrollStudentsDialog({
                           checked={checked}
                           onCheckedChange={() => toggleStudentSelection(student.id)}
                         />
-                        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", glass ? "bg-[#7C6CFF]/25" : "bg-primary/15")}>
-                          <span className={cn("text-sm font-semibold", glass ? "text-[#a99dff]" : "text-primary")}>
+                        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", glass ? "bg-ui-violet/25" : "bg-primary/15")}>
+                          <span className={cn("text-sm font-semibold", glass ? "text-ui-violet-ink" : "text-primary")}>
                             {student.firstName[0]}
                             {student.lastName[0]}
                           </span>
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className={cn("truncate text-[16px] font-semibold", glass ? "text-[#F3F2FA]" : "text-[#2D3748]")}>
+                          <p className={cn("truncate text-[16px] font-semibold", glass ? "text-ui-ink" : "text-ui-ink")}>
                             {student.firstName} {student.lastName}
                           </p>
-                          <p className={cn("truncate text-sm", glass ? "text-[#A3A1B8]" : "text-muted-foreground")}>
+                          <p className={cn("truncate text-sm", glass ? "text-ui-dim" : "text-muted-foreground")}>
                             {student.email}
                           </p>
                         </div>
@@ -221,26 +221,26 @@ export default function EnrollStudentsDialog({
 
                 {enrolledStudents.map((student) => (
                   <li key={`enrolled-${student.id}`}>
-                    <div className={cn("flex items-center gap-3 px-4 py-3 opacity-80", glass ? "bg-white/[0.02]" : "bg-muted/30")}>
+                    <div className={cn("flex items-center gap-3 px-4 py-3 opacity-80", glass ? "bg-ui-veil/[0.02]" : "bg-muted/30")}>
                       <Checkbox className={glass ? "bat-check" : undefined} checked disabled />
-                      <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", glass ? "bg-[#7C6CFF]/25" : "bg-primary/15")}>
-                        <span className={cn("text-sm font-semibold", glass ? "text-[#a99dff]" : "text-primary")}>
+                      <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", glass ? "bg-ui-violet/25" : "bg-primary/15")}>
+                        <span className={cn("text-sm font-semibold", glass ? "text-ui-violet-ink" : "text-primary")}>
                           {student.firstName[0]}
                           {student.lastName[0]}
                         </span>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className={cn("truncate text-[16px] font-semibold", glass ? "text-[#F3F2FA]" : "text-[#2D3748]")}>
+                        <p className={cn("truncate text-[16px] font-semibold", glass ? "text-ui-ink" : "text-ui-ink")}>
                           {student.firstName} {student.lastName}
                         </p>
-                        <p className={cn("truncate text-sm", glass ? "text-[#A3A1B8]" : "text-muted-foreground")}>
+                        <p className={cn("truncate text-sm", glass ? "text-ui-dim" : "text-muted-foreground")}>
                           {student.email}
                         </p>
                       </div>
                       {glass ? (
                         <span className="res-chip lime shrink-0">In batch</span>
                       ) : (
-                        <Badge className="shrink-0 rounded-full border border-green-200 bg-green-100 px-2 py-0.5 text-[12px] font-bold uppercase tracking-wide text-green-800">
+                        <Badge className="shrink-0 rounded-full border border-ui-green/30 bg-ui-green/15 px-2 py-0.5 text-[12px] font-bold uppercase tracking-wide text-ui-green">
                           In batch
                         </Badge>
                       )}

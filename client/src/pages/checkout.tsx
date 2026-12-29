@@ -191,9 +191,6 @@ function PackageSummary({ pkg }: { pkg: PublicPackage }) {
   const extras = openFeatures(pkg.accessFeatures);
   return (
     <section className="dsh-card cko-pkg cko-ticket" onMouseMove={tilt} onMouseLeave={untilt}>
-      <span className="cko-orb" aria-hidden>
-        <BrandGlyph />
-      </span>
       <span className="cko-shine-layer" aria-hidden />
       <span className="k">{pkg.kind === "plan" ? "Plan" : pkg.courses.length > 1 ? "Bundle" : "Course"}</span>
       <h1 className="cko-title">{pkg.name}</h1>
@@ -379,7 +376,7 @@ function usePay(slugs: string[], demoPayments: boolean | undefined, onPaid?: () 
         name: BRAND,
         description: order.packageName,
         prefill: order.prefill,
-        theme: { color: "#7C6CFF" },
+        theme: { color: "#0A7D52" },
         handler: async (resp: Record<string, string>) => {
           setBusy(true);
           try {
@@ -558,30 +555,6 @@ function PayBox({ pkg }: { pkg: PublicPackage }) {
 
 function Message({ children }: { children: React.ReactNode }) {
   return <section className="dsh-card cko-box cko-msg">{children}</section>;
-}
-
-const CONFETTI_COLORS = ["#d4ff3f", "#7c6cff", "#43d9e8", "#ffb547", "#ff8fa6"];
-
-/** One-time burst of CSS confetti; hidden for reduced motion. */
-function Confetti() {
-  return (
-    <div className="cko-confetti" aria-hidden>
-      {Array.from({ length: 28 }, (_, i) => (
-        <i
-          key={i}
-          style={
-            {
-              left: `${(i * 37) % 100}%`,
-              background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-              animationDelay: `${(i % 7) * 0.12}s`,
-              "--drift": `${((i * 53) % 120) - 60}px`,
-              "--spin": `${(i % 2 ? 1 : -1) * (360 + i * 25)}deg`,
-            } as React.CSSProperties
-          }
-        />
-      ))}
-    </div>
-  );
 }
 
 /** Everything in the shop's cart, paid in one go. */
@@ -788,7 +761,6 @@ export function CheckoutSuccessPage() {
   const paid = order.status === "paid";
   return (
     <Shell step={paid ? 4 : 2}>
-      {paid ? <Confetti /> : null}
       <section className={cn("dsh-card cko-box cko-done cko-glass", paid ? "ok" : "bad")}>
         {paid ? (
           <svg className="cko-tick" viewBox="0 0 64 64" aria-hidden>

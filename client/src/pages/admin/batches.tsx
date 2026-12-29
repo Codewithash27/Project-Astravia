@@ -7,11 +7,7 @@ import { useForm } from "react-hook-form";
 import { format } from "date-fns";
 import {
   Calendar as CalendarIcon,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
   Eye,
-  GraduationCap,
   Pencil,
   Plus,
   Search,
@@ -25,6 +21,9 @@ import DashboardLayout from "@/components/layout/dashboard-layout";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { DashSkeleton } from "@/components/dashboard/DashboardShell";
 import EnrollStudentsDialog from "@/components/batches/enroll-students-dialog";
+import { CourseCell } from "@/components/ui/course-cell";
+import { FactLine } from "@/components/dashboard/fact-line";
+import { TablePager } from "@/components/ui/table-pager";
 import { useClientPagination } from "@/hooks/use-client-pagination";
 import {
   Form,
@@ -376,12 +375,12 @@ export default function BatchesPage() {
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const glassControl = createFormControlGlassClass;
   const glassLabel = createFormLabelGlassClass;
-  const glassHint = "text-xs text-[#a3a1b8]";
+  const glassHint = "text-xs text-ui-dim";
 
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
@@ -392,7 +391,35 @@ export default function BatchesPage() {
             </h1>
           </div>
           <div className="uex-tools">
-            <label className="res-search">
+            <HeaderIconButton label="New batch" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={openCreateBatch} />
+          </div>
+          <FactLine
+            items={[
+              [isLoadingBatches ? "—" : (batches ?? []).filter((batch) => batch.isActive).length, "running now"],
+              [isLoadingBatches ? "—" : (batches ?? []).reduce((sum, batch) => sum + (batch.studentCount ?? 0), 0), "student seats taken"],
+            ]}
+          />
+        </header>
+
+        <section className="dsh-card dt-card">
+        <div className="cmt-card-head">
+        <div className="crt-tabs" role="group" aria-label="Filter batches by status">
+          {statusOptions.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={statusFilter === option.id}
+              className={cn(statusFilter === option.id && "on")}
+              onClick={() => {
+                setStatusFilter(option.id);
+                setPage(1);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+            <label className="res-search crt-search">
               <Search strokeWidth={2} aria-hidden />
               <input
                 type="search"
@@ -401,32 +428,11 @@ export default function BatchesPage() {
                   setSearchTerm(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Search name or code..."
+                placeholder="Search batches..."
                 aria-label="Search batches"
               />
             </label>
-            <HeaderIconButton label="New batch" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={openCreateBatch} />
-          </div>
-        </header>
-
-        <div className="res-tabs" role="group" aria-label="Filter batches by status">
-          {statusOptions.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={statusFilter === option.id}
-              className={cn("res-pill", statusFilter === option.id && "on")}
-              onClick={() => {
-                setStatusFilter(option.id);
-                setPage(1);
-              }}
-            >
-              {option.label}
-              <span className="res-count">{option.count}</span>
-            </button>
-          ))}
         </div>
-
         {isLoadingBatches ? (
           <div className="res-list">
             <DashSkeleton />
@@ -450,82 +456,75 @@ export default function BatchesPage() {
             ) : null}
           </div>
         ) : (
-          <article className="dsh-card bat-table">
-            <div className="bat-row head" role="row">
-              <span>Batch</span>
-              <span>Courses</span>
-              <span>Trainer</span>
-              <span>Schedule</span>
-              <span>Students</span>
-              <span>Status</span>
-              <span className="r">Actions</span>
-            </div>
-            {pageItems.map((batch, index) => {
+          <table className="dt">
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Batch</th>
+                  <th scope="col" className="lo">Courses</th>
+                  <th scope="col" className="lo">Trainer</th>
+                  <th scope="col" className="mid">Schedule</th>
+                  <th scope="col" className="lo">Students</th>
+                  <th scope="col" className="mid">Status</th>
+                  <th scope="col" className="act"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+            {pageItems.map((batch) => {
               const courseIds =
                 batch.courseIds && batch.courseIds.length > 0 ? batch.courseIds : [batch.courseId];
-              const courseTitles = courseIds
-                .map((id) => courses?.find((c) => c.id === id)?.title)
-                .filter(Boolean) as string[];
+              const batchCourses = (courses ?? []).filter((course) => courseIds.includes(course.id));
               const trainer = trainers?.find((t) => t.id === batch.trainerId);
               const studentCount = batch.studentCount ?? 0;
-              const initials = batch.name
-                .split(/\s+/)
-                .map((w) => w[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase();
-
               return (
-                <div key={batch.id} className="bat-row" role="row">
+                <tr key={batch.id}>
+                  <td>
                   <Link href={`/admin/batches/${batch.id}`} className="bat-name">
-                    <span className={cn("bat-avatar", `t${index % 4}`)}>{initials || "B"}</span>
+                    <span className="bat-avatar"><Users size={18} aria-hidden /></span>
                     <span>
                       <strong>{batch.name}</strong>
                       <small>{batch.batchCode}</small>
                     </span>
                   </Link>
-                  <span className="bat-courses">
-                    <b>{courseTitles[0] || "Unknown course"}</b>
-                    {courseTitles.length > 1 ? <small>+{courseTitles.length - 1} more</small> : null}
-                  </span>
-                  <span className="bat-cell">
-                    {trainer ? `${trainer.firstName} ${trainer.lastName}` : "Unknown trainer"}
-                  </span>
-                  <span className="bat-cell bat-sched">
-                    <b>
-                      <CalendarIcon size={13} aria-hidden />
+                  </td>
+                  <td className="lo">
+                    <CourseCell courses={batchCourses} />
+                  </td>
+                  <td className="lo">
+                    <b className="nw">{trainer ? `${trainer.firstName} ${trainer.lastName}` : "Not set"}</b>
+                    <small>Trainer</small>
+                  </td>
+                  <td className="mid">
+                    <b className="nw">
                       {format(new Date(batch.startDate), "d MMM yyyy")}
                       {batch.endDate ? ` → ${format(new Date(batch.endDate), "d MMM")}` : ""}
                     </b>
                     <small>
-                      <Clock size={12} aria-hidden />
                       {batch.batchTime}
                     </small>
-                  </span>
-                  <span className="bat-count">
-                    <GraduationCap size={15} aria-hidden />
-                    {studentCount}
-                  </span>
-                  <span>
-                    <span className={cn("res-chip", batch.isActive ? "lime" : "muted")}>
-                      {batch.isActive ? "Active" : "Inactive"}
-                    </span>
-                  </span>
-                  <span className="bat-actions r">
+                  </td>
+                  <td className="lo">
+                    <b>{studentCount}</b>
+                    <small>{studentCount === 1 ? "student" : "students"}</small>
+                  </td>
+                  <td className="mid">
+                    <span className={cn("res-chip", batch.isActive ? "lime" : "muted")}>{batch.isActive ? "Active" : "Inactive"}</span>
+                  </td>
+                  <td className="act">
+                    <span>
                     <ActionTooltip label="View details" className="course-tip">
-                      <Link href={`/admin/batches/${batch.id}`} className="bat-icon" aria-label="View details">
+                      <Link href={`/admin/batches/${batch.id}`} className="crt-icon" aria-label="View details">
                         <Eye size={16} aria-hidden />
                       </Link>
                     </ActionTooltip>
                     <ActionTooltip label="Edit batch" className="course-tip">
-                      <button type="button" className="bat-icon" aria-label="Edit batch" onClick={() => handleEditBatch(batch)}>
+                      <button type="button" className="crt-icon" aria-label="Edit batch" onClick={() => handleEditBatch(batch)}>
                         <Pencil size={16} aria-hidden />
                       </button>
                     </ActionTooltip>
                     <ActionTooltip label="Enroll students" className="course-tip">
                       <button
                         type="button"
-                        className="bat-icon"
+                        className="crt-icon"
                         aria-label="Enroll students"
                         onClick={() => {
                           setSelectedBatchId(batch.id);
@@ -538,43 +537,25 @@ export default function BatchesPage() {
                     <ActionTooltip label="Delete batch" className="course-tip">
                       <button
                         type="button"
-                        className="bat-icon danger"
+                        className="crt-icon danger"
                         aria-label="Delete batch"
                         onClick={() => handleDeleteBatch(batch)}
                       >
                         <Trash2 size={16} aria-hidden />
                       </button>
                     </ActionTooltip>
-                  </span>
-                </div>
+                    </span>
+                  </td>
+                </tr>
               );
             })}
-          </article>
+              </tbody>
+          </table>
         )}
-
-        {!isLoadingBatches && pageCount > 1 ? (
-          <nav className="uex-pager" aria-label="Pagination">
-            <span>
-              {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}
-            </span>
-            <button type="button" className="dsh-btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              <ChevronLeft size={15} aria-hidden />
-              Prev
-            </button>
-            <b>
-              {page} / {pageCount}
-            </b>
-            <button
-              type="button"
-              className="dsh-btn ghost sm"
-              disabled={page >= pageCount}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-              <ChevronRight size={15} aria-hidden />
-            </button>
-          </nav>
+        {!isLoadingBatches ? (
+          <TablePager page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun={total === 1 ? "batch" : "batches"} onPage={setPage} />
         ) : null}
+        </section>
       </div>
 
       <CreateFormDialog
@@ -767,7 +748,7 @@ export default function BatchesPage() {
                                 className={cn(
                                   glassControl,
                                   "flex w-full items-center border px-3 text-left text-sm",
-                                  !field.value && "text-[#a3a1b8]"
+                                  !field.value && "text-ui-dim"
                                 )}
                               >
                                 {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
@@ -840,20 +821,20 @@ export default function BatchesPage() {
       />
 
       <Dialog open={openDeleteDialog} onOpenChange={setOpenDeleteDialog}>
-        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] [&>button.absolute]:hidden">
+        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden">
           <div className="px-6 pb-2 pt-6">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF8FA6]/15 text-[#FF8FA6]">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-rose/15 text-ui-rose">
               <Trash2 className="h-6 w-6" aria-hidden />
             </div>
             <DialogHeader className="space-y-2 text-center">
               <DialogTitle className="text-center font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
                 Delete batch
               </DialogTitle>
-              <DialogDescription className="text-center text-sm text-[#A3A1B8]">
+              <DialogDescription className="text-center text-sm text-ui-dim">
                 {batchToDelete && `Remove "${batchToDelete.name}"? This cannot be undone.`}
               </DialogDescription>
             </DialogHeader>
-            <div className="mt-4 flex gap-2 rounded-2xl border border-[#FFB547]/30 bg-[#FFB547]/10 p-3 text-sm text-[#FFB547]">
+            <div className="mt-4 flex gap-2 rounded-2xl border border-ui-amber/30 bg-ui-amber/10 p-3 text-sm text-ui-amber">
               <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <p>Its students lose courses they got only from this batch. Courses they paid for or you assigned directly stay.</p>
             </div>

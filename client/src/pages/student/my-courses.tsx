@@ -102,13 +102,14 @@ export default function StudentMyCourses() {
 
   return (
     <DashboardLayout>
-      <PageHeader variant="student" search={searchTerm} onSearch={setSearchTerm} />
-      <FilterPills
-        variant="student"
-        value={libraryFilter}
-        total={enrolledCourses.length}
-        onChange={setLibraryFilter}
-      />
+      <PageHeader variant="student" search={searchTerm} onSearch={setSearchTerm}>
+        <FilterPills
+          variant="student"
+          value={libraryFilter}
+          total={enrolledCourses.length}
+          onChange={setLibraryFilter}
+        />
+      </PageHeader>
 
       {isLoading ? (
         <div className="course-grid" aria-busy="true">

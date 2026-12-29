@@ -8,14 +8,14 @@ export type RobotMood = "idle" | "open" | "thinking";
 /** How much of the robot is shown. */
 export type RobotForm = "head" | "bust" | "full";
 
-const LIME = "#d4ff3f";
+const EMERALD = "#4fe0a0";
 
 function buildRobot(form: RobotForm) {
   const head = new THREE.Group();
   const shell = new THREE.MeshPhysicalMaterial({ color: "#c9c9d6", metalness: 0.55, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.2 });
   const dark = new THREE.MeshPhysicalMaterial({ color: "#23222e", metalness: 0.7, roughness: 0.35 });
   const glass = new THREE.MeshPhysicalMaterial({ color: "#060609", roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05 });
-  const light = new THREE.MeshBasicMaterial({ color: LIME, toneMapped: false });
+  const light = new THREE.MeshBasicMaterial({ color: EMERALD, toneMapped: false });
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = head) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);

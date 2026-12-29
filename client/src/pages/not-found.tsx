@@ -1,7 +1,6 @@
 import { Link, useLocation } from "wouter";
-import { ArrowLeft, Compass, Home, LogIn } from "lucide-react";
+import { ArrowLeft, Home, LogIn } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
-import { CopilotBot } from "@/components/ai/copilot-bot";
 
 export default function NotFound() {
   const [location] = useLocation();
@@ -35,21 +34,9 @@ export default function NotFound() {
       <div className="nf-glow" aria-hidden />
 
       <div className="nf-card">
-        <div className="nf-code" aria-label="404">
-          <span>4</span>
-          <CopilotBot size={132} thinking className="nf-bot" />
-          <span>4</span>
-        </div>
-
-        <p className="nf-kicker">
-          <Compass size={14} strokeWidth={2.2} /> Error 404
-        </p>
-        <h1 className="nf-title">
-          This page went off-syllabus
-        </h1>
-        <p className="nf-sub">
-          Our copilot looked everywhere but couldn't find it. The link may be old, or the page was moved.
-        </p>
+        <p className="nf-code">404</p>
+        <h1 className="nf-title">Page not found</h1>
+        <p className="nf-sub">The link may be old, or the page was moved.</p>
 
         <code className="nf-path" title={location}>{location}</code>
 

@@ -1,5 +1,5 @@
 /**
- * Which extras (AI assistant, exams, certificate) a student has in a course.
+ * Which extras (see shared/plans.ts) a student has in a course.
  *
  *   - Assigned directly by an admin → everything
  *   - Batch                         → what the batch includes (batches.features)

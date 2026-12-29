@@ -1,6 +1,6 @@
 import { getProfilePhotoSrc } from "@/lib/profile-photo";
 
-export const AVATAR_PALETTE = ["#7C6CFF", "#43D9E8", "#D4FF3F", "#ff8fa6", "#ffb547"] as const;
+export const AVATAR_PALETTE = ["rgb(var(--c-violet))", "rgb(var(--c-cyan))", "rgb(var(--c-accent))", "rgb(var(--c-rose))", "rgb(var(--c-amber))"] as const;
 
 export function avatarColor(id: number) {
   return AVATAR_PALETTE[Math.abs(id) % AVATAR_PALETTE.length];
@@ -24,9 +24,9 @@ export function studentSubline(username?: string, email?: string) {
 }
 
 export function statusDisplay(status?: string) {
-  if (status === "inactive") return { label: "Inactive", dot: "#FF8FA6" };
-  if (status === "pending") return { label: "Pending", dot: "#ffb547" };
-  return { label: "Active", dot: "#3DDC97" };
+  if (status === "inactive") return { label: "Inactive", dot: "rgb(var(--c-rose))" };
+  if (status === "pending") return { label: "Pending", dot: "rgb(var(--c-amber))" };
+  return { label: "Active", dot: "rgb(var(--c-green))" };
 }
 
 export function normalizeStudentStatus(status?: string) {

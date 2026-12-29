@@ -54,27 +54,27 @@ type Question = {
 type ResultsTab = "mcq" | "exams" | "progress" | "analytics";
 
 const INK = {
-  lime: "#d4ff3f",
-  violet: "#7c6cff",
-  cyan: "#43d9e8",
-  amber: "#ffb547",
-  rose: "#ff8fa6",
-  green: "#3ddc97",
-  muted: "#a3a1b8",
-  grid: "rgba(255,255,255,0.07)",
+  lime: "rgb(var(--c-accent))",
+  violet: "rgb(var(--c-violet))",
+  cyan: "rgb(var(--c-cyan))",
+  amber: "rgb(var(--c-amber))",
+  rose: "rgb(var(--c-rose))",
+  green: "rgb(var(--c-green))",
+  muted: "rgb(var(--c-dim))",
+  grid: "rgb(var(--c-veil) / 0.07)",
 };
 
 const tooltipStyle = {
   contentStyle: {
-    background: "#13131e",
-    border: "1px solid rgba(255,255,255,0.09)",
+    background: "rgb(var(--c-field))",
+    border: "1px solid rgb(var(--c-veil) / 0.09)",
     borderRadius: 14,
-    color: "#f3f2fa",
+    color: "rgb(var(--c-ink))",
     fontSize: 12,
   },
-  itemStyle: { color: "#f3f2fa" },
+  itemStyle: { color: "rgb(var(--c-ink))" },
   labelStyle: { color: INK.muted },
-  cursor: { fill: "rgba(255,255,255,0.04)" },
+  cursor: { fill: "rgb(var(--c-veil) / 0.04)" },
 };
 
 function scoreTone(percent: number): "good" | "mid" | "low" {
@@ -93,7 +93,7 @@ function ScoreRing({ percent, size = 76 }: { percent: number; size?: number }) {
   return (
     <div className="res-ring" style={{ width: size, height: size }} role="img" aria-label={`Score ${pct}%`}>
       <svg viewBox="0 0 72 72" aria-hidden>
-        <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="7" />
+        <circle cx="36" cy="36" r={r} fill="none" stroke="rgb(var(--c-veil) / 0.1)" strokeWidth="7" />
         <circle
           cx="36"
           cy="36"
@@ -260,8 +260,8 @@ export default function StudentResults() {
   };
 
   const tabs: { id: ResultsTab; label: string; count?: number }[] = [
-    { id: "mcq", label: "MCQ scores", count: mcqGroups.length },
-    { id: "exams", label: "Written exams", count: visibleAttempts.length },
+    { id: "mcq", label: "Quizzes", count: mcqGroups.length },
+    { id: "exams", label: "Exams", count: visibleAttempts.length },
     { id: "progress", label: "Course progress", count: courseProgressData.length },
     { id: "analytics", label: "Analytics" },
   ];
@@ -269,7 +269,7 @@ export default function StudentResults() {
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               {isMobile && (
@@ -300,32 +300,30 @@ export default function StudentResults() {
               />
             </label>
           ) : null}
+          <FactLine
+            items={[
+              mcqScores.length ? [`${mcqAverage}%`, "average quiz score"] : null,
+              mcqScores.length ? [`${mcqBest}%`, "best quiz score"] : null,
+              [mcqScores.length, `${mcqScores.length === 1 ? "attempt" : "attempts"} on ${uniqueMcqTests} ${uniqueMcqTests === 1 ? "quiz" : "quizzes"}`],
+              [`${completedCourses} of ${(enrollments as any[]).length}`, "courses completed"],
+            ]}
+          />
+          <div className="res-tabs" role="tablist" aria-label="Results sections">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className={cn("res-pill", activeTab === tab.id && "on")}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+                {tab.count != null ? <span className="res-count">{tab.count}</span> : null}
+              </button>
+            ))}
+          </div>
         </header>
-
-        <FactLine
-          items={[
-            mcqScores.length ? [`${mcqAverage}%`, "average MCQ score"] : null,
-            mcqScores.length ? [`${mcqBest}%`, "best score"] : null,
-            [mcqScores.length, `${mcqScores.length === 1 ? "attempt" : "attempts"} on ${uniqueMcqTests} ${uniqueMcqTests === 1 ? "test" : "tests"}`],
-            [`${completedCourses} of ${(enrollments as any[]).length}`, "courses completed"],
-          ]}
-        />
-
-        <div className="res-tabs" role="tablist" aria-label="Results sections">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              className={cn("res-pill", activeTab === tab.id && "on")}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {tab.label}
-              {tab.count != null ? <span className="res-count">{tab.count}</span> : null}
-            </button>
-          ))}
-        </div>
 
         {/* ——— MCQ Scores ——— */}
         {activeTab === "mcq" &&
@@ -344,7 +342,7 @@ export default function StudentResults() {
               <h2>
                 {mcqGroups.length === 0 ? (
                   <>
-                    No MCQ scores yet
+                    No quiz scores yet
                   </>
                 ) : (
                   <>
@@ -372,13 +370,15 @@ export default function StudentResults() {
                     <div className="res-group-copy">
                       <h2>{group.lessonTitle}</h2>
                       <p>{group.courseTitle}</p>
-                      <div className="res-chips">
-                        <Chip tone="muted">
-                          {group.attempts.length} attempt{group.attempts.length === 1 ? "" : "s"}
-                        </Chip>
-                        <Chip tone="cyan">Best {group.bestPercent}%</Chip>
-                        <Chip tone="lime">Latest {group.latest.percent}%</Chip>
-                      </div>
+                      {group.attempts.length > 1 ? (
+                        <div className="res-chips">
+                          <Chip tone="muted">
+                            {group.attempts.length} attempts
+                          </Chip>
+                          <Chip tone="cyan">Best {group.bestPercent}%</Chip>
+                          <Chip tone="lime">Latest {group.latest.percent}%</Chip>
+                        </div>
+                      ) : null}
                     </div>
                     <Link
                       href={`/student/quiz/${group.courseId}/${group.moduleId}/${group.lessonId}`}
@@ -399,7 +399,7 @@ export default function StudentResults() {
                           <div className="res-attempt-copy">
                             <strong>
                               Attempt {record.attemptNumber}
-                              {record.id === group.latest.id ? <Chip tone="lime">Latest</Chip> : null}
+                              {group.attempts.length > 1 && record.id === group.latest.id ? <Chip tone="lime">Latest</Chip> : null}
                             </strong>
                             <p>
                               {record.score}/{record.total} correct
@@ -422,7 +422,7 @@ export default function StudentResults() {
             </div>
           ))}
 
-        {/* ——— Written Exams ——— */}
+        {/* ——— Exams ——— */}
         {activeTab === "exams" &&
           (isLoadingAttempts ? (
             <div className="res-list">
@@ -432,7 +432,7 @@ export default function StudentResults() {
           ) : sortedAttempts.length === 0 ? (
             <div className="lib-state res-state">
               <h2>
-                No written exams yet
+                No exams yet
               </h2>
               <p className="lib-state-sub">
                 {visibleAttempts.length === 0
@@ -464,7 +464,7 @@ export default function StudentResults() {
                         {isAutoGradedMcq ? (
                           <Chip tone="lime">MCQ · {mcqPercent}%</Chip>
                         ) : isGraded ? (
-                          <Chip tone="lime">Graded</Chip>
+                          <Chip tone="lime">{attempt.maxScore > 0 && attempt.score != null ? `${attempt.score} of ${attempt.maxScore} marks` : "Graded"}</Chip>
                         ) : isCompleted ? (
                           <Chip tone="amber">Pending review</Chip>
                         ) : (
@@ -638,7 +638,7 @@ export default function StudentResults() {
                         dataKey="name"
                         type="category"
                         width={150}
-                        tick={{ fontSize: 12, fill: "#f3f2fa" }}
+                        tick={{ fontSize: 12, fill: "rgb(var(--c-ink))" }}
                         axisLine={false}
                         tickLine={false}
                       />
@@ -657,7 +657,7 @@ export default function StudentResults() {
 
       {/* Detail dialog */}
       <Dialog open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-        <DialogContent className="res-dlg max-h-[90vh] max-w-lg gap-0 overflow-y-auto rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] [&>button.absolute]:hidden">
+        <DialogContent className="res-dlg max-h-[90vh] max-w-lg gap-0 overflow-y-auto rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden">
           <button type="button" className="res-dlg-x" aria-label="Close" onClick={() => setIsDetailOpen(false)}>
             <X size={16} aria-hidden />
           </button>
@@ -731,7 +731,7 @@ export default function StudentResults() {
                     ) : selectedAttempt.reviewedAt && selectedAttempt.feedback ? (
                       <Chip tone="lime">
                         <CheckCircle2 size={12} aria-hidden />
-                        Graded
+                        {selectedAttempt.maxScore > 0 && selectedAttempt.score != null ? `${selectedAttempt.score} of ${selectedAttempt.maxScore} marks` : "Graded"}
                       </Chip>
                     ) : selectedAttempt.completedAt ? (
                       <Chip tone="amber">
@@ -782,7 +782,7 @@ export default function StudentResults() {
                   <p className="k res-sub">
                     {normalizeExamType(getExamById(selectedAttempt.examId)?.examType) === "mcq"
                       ? "Auto-grade summary"
-                      : "Instructor feedback"}
+                      : "Teacher's feedback"}
                   </p>
                   <div className="res-note ok">
                     <p>{selectedAttempt.feedback}</p>

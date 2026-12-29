@@ -42,8 +42,9 @@ function getCompletedAttempt(examAttempts: any[], examId: number) {
   return (examAttempts as any[]).find((a) => Number(a.examId) === Number(examId) && a.completedAt);
 }
 
-function mcqAttemptScoreLabel(exam: any, attempt: any | undefined): string | null {
-  if (!attempt || normalizeExamType(exam?.examType) !== "mcq") return null;
+function attemptScoreLabel(exam: any, attempt: any | undefined): string | null {
+  // written papers have marks only after a teacher has checked them
+  if (!attempt || (normalizeExamType(exam?.examType) !== "mcq" && !attempt.reviewedAt)) return null;
   if (attempt.score != null && attempt.maxScore > 0) {
     const pct = Math.round((Number(attempt.score) / Number(attempt.maxScore)) * 100);
     return `${attempt.score}/${attempt.maxScore} · ${pct}%`;
@@ -183,7 +184,7 @@ export default function StudentUpcomingExams() {
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               {isMobile && (
@@ -232,25 +233,24 @@ export default function StudentUpcomingExams() {
               </button>
             </div>
           </div>
+          <div className="res-tabs" role="group" aria-label="Filter exams by status">
+            {FILTERS.filter((f) => f.id === "all" || f.id === statusFilter || counts[f.id] > 0).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={statusFilter === f.id}
+                className={cn("res-pill", statusFilter === f.id && "on")}
+                onClick={() => {
+                  setStatusFilter(f.id);
+                  setPage(1);
+                }}
+              >
+                {f.label}
+                <span className="res-count">{counts[f.id]}</span>
+              </button>
+            ))}
+          </div>
         </header>
-
-        <div className="res-tabs" role="group" aria-label="Filter exams by status">
-          {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={statusFilter === f.id}
-              className={cn("res-pill", statusFilter === f.id && "on")}
-              onClick={() => {
-                setStatusFilter(f.id);
-                setPage(1);
-              }}
-            >
-              {f.label}
-              <span className="res-count">{counts[f.id]}</span>
-            </button>
-          ))}
-        </div>
 
         {withoutExams.length > 0 && !(allWithout && sortedExams.length === 0) ? (
           <p className="plan-note">
@@ -282,7 +282,7 @@ export default function StudentUpcomingExams() {
           <div className="uex-grid">
             {pageItems.map((exam: any) => {
               const state = getExamState(exam);
-              const scoreLabel = mcqAttemptScoreLabel(exam, getCompletedAttempt(examAttempts as any[], exam.id));
+              const scoreLabel = attemptScoreLabel(exam, getCompletedAttempt(examAttempts as any[], exam.id));
               const isMcq = normalizeExamType(exam.examType) === "mcq";
               return (
                 <article key={exam.id} className={cn("dsh-card uex-card", state.status)}>
@@ -297,7 +297,7 @@ export default function StudentUpcomingExams() {
                     <BookOpen size={14} aria-hidden />
                     {getCourseName(exam.courseId)}
                   </p>
-                  <p className="uex-desc">{exam.description || "No description"}</p>
+                  {exam.description ? <p className="uex-desc">{exam.description}</p> : null}
                   <div className="res-chips">
                     {isMcq ? <span className="res-chip violet">MCQ · auto-graded</span> : <span className="res-chip muted">Written</span>}
                     {exam.duration != null && exam.duration !== "" ? (
@@ -315,7 +315,7 @@ export default function StudentUpcomingExams() {
                     </p>
                   ) : null}
                   <div className="uex-foot">
-                    <span>Opens in a new tab · one attempt only</span>
+                    {state.status === "available" ? <span>Opens in a new tab · one attempt only</span> : null}
                     {startButton(exam, state)}
                   </div>
                 </article>
@@ -340,7 +340,7 @@ export default function StudentUpcomingExams() {
                     </span>
                     <div>
                       <strong>{exam.title}</strong>
-                      <p>{(state.status !== "attempted" && examWhen(exam, now)) || exam.description || "No description"}</p>
+                      <p>{(state.status !== "attempted" && examWhen(exam, now)) || exam.description || ""}</p>
                     </div>
                   </div>
                   <span className="uex-cell-course">

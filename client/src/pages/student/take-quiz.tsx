@@ -17,11 +17,9 @@ import { ToastAction } from "@/components/ui/toast";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Clock,
   LogOut,
-  Play,
-  RotateCcw,
-  Shield,
 } from "lucide-react";
 import { BrandMark, BrandWordmark } from "@/components/brand/BrandMark";
 import { cn } from "@/lib/utils";
@@ -73,7 +71,10 @@ export default function StudentTakeQuiz() {
   const latestProgress = useRef<QuizProgressSnapshot | null>(null);
 
   const { scores, isLoading: loadingScores } = useQuizScores();
-  const attemptsCompleted = scores.filter((s) => s.lessonId === lessonId).length;
+  const tries = scores.filter((s) => s.lessonId === lessonId); // oldest first
+  const attemptsCompleted = tries.length;
+  const lastTry = tries[tries.length - 1];
+  const bestPercent = Math.max(0, ...tries.map((t) => t.percent));
 
   const { data: lessons = [], isLoading: loadingLessons } = useQuery<Lesson[]>({
     queryKey: [`/api/modules/${moduleId}/lessons`],
@@ -321,11 +322,8 @@ export default function StudentTakeQuiz() {
 
   const hasResume = !!draft && draft.timeLeftSeconds > 0;
   const isRetake = !hasResume && attemptsCompleted > 0;
-  const startLabel = hasResume ? "Continue test" : isRetake ? "Retake test" : "Start test";
+  const startLabel = hasResume ? "Continue test" : isRetake ? `Start attempt ${currentAttemptNumber}` : "Start test";
   const previewSeconds = hasResume ? draft!.timeLeftSeconds : fullTimeLimitSeconds;
-  const previewPct = Math.min(100, Math.max(0, (previewSeconds / Math.max(1, fullTimeLimitSeconds)) * 100));
-  const circumference = 2 * Math.PI * 42;
-  const dashOffset = circumference * (1 - previewPct / 100);
   const savedAnswers = hasResume ? draft!.selectedOptions.filter((o: number) => o !== -1).length : 0;
   const inTest = started && !submitted;
 
@@ -333,7 +331,7 @@ export default function StudentTakeQuiz() {
     <div className={cn("tex", inTest && "select-none")}>
       <header className="tex-bar">
         {brand(started ? "Secure exam mode" : course?.title || "MCQ assignment")}
-        <p className="tex-bar-title">{lesson.title}</p>
+        <p className="tex-bar-title">{started ? lesson.title : null}</p>
         <div className="tex-bar-side">
           {inTest && violations > 0 && (
             <span className="tex-warn">
@@ -356,109 +354,44 @@ export default function StudentTakeQuiz() {
       </header>
 
       {!started ? (
-        <main className="tex-arena">
-          <aside className="tex-card tex-rail">
-            <div>
-              <p className="tex-k">{hasResume ? "Resume attempt" : isRetake ? "Ready to retake" : "Ready to begin"}</p>
-              <p className="tex-qnum tex-intro-title">{lesson.title}</p>
-              {currentAttemptNumber >= 2 && <span className="tex-attempt">Attempt {currentAttemptNumber}</span>}
-            </div>
+        <main className="tex-start">
+          <section className="tex-card">
+            <h1>{lesson.title}</h1>
+            <p className="tex-lead">
+              {hasResume
+                ? "You stopped partway. Your answers and the time left are saved."
+                : lastTry
+                  ? `You have taken this test ${attemptsCompleted === 1 ? "once" : `${attemptsCompleted} times`}. ${
+                      attemptsCompleted === 1 ? `You scored ${lastTry.percent}%.` : `Last score ${lastTry.percent}%, best ${bestPercent}%.`
+                    }`
+                  : "The time starts when you press the button."}
+            </p>
 
-            <div className="tex-timer" aria-label={`Time ${formatTime(previewSeconds)}`}>
-              <svg viewBox="0 0 100 100" aria-hidden>
-                <circle cx="50" cy="50" r="42" className="track" />
-                <circle cx="50" cy="50" r="42" className="fill" strokeDasharray={circumference} strokeDashoffset={dashOffset} />
-              </svg>
+            <dl className="tex-facts">
               <div>
-                <Clock size={14} aria-hidden />
-                <strong>{formatTime(previewSeconds)}</strong>
-                <span>{hasResume ? "time left" : "time limit"}</span>
-              </div>
-            </div>
-
-            <div className="tex-stats">
-              <div>
-                <span>Questions</span>
-                <b>{questionCount}</b>
+                <dt>{hasResume ? "Answered" : "Questions"}</dt>
+                <dd>{hasResume ? `${savedAnswers} of ${questionCount}` : questionCount}</dd>
               </div>
               <div>
-                <span>Saved</span>
-                <b>
-                  {savedAnswers}
-                  <small>/{questionCount}</small>
-                </b>
+                <dt>{hasResume ? "Time left" : "Time"}</dt>
+                <dd>{hasResume ? formatTime(previewSeconds) : `${Math.round(previewSeconds / 60)} min`}</dd>
               </div>
-              <div className="span-2">
-                <span>Status</span>
-                <b className="sm">
-                  {hasResume ? "In progress" : isRetake ? `Attempted (${attemptsCompleted})` : "Not started"}
-                </b>
+              <div>
+                <dt>Attempt</dt>
+                <dd>{currentAttemptNumber}</dd>
               </div>
-            </div>
-          </aside>
+            </dl>
 
-          <section className="tex-card tex-stage">
-            <div className="tex-stage-body">
-              <span className={cn("tex-hint", hasResume && "amber", isRetake && "violet")}>
-                <i aria-hidden />
-                {hasResume ? "Saved attempt ready" : isRetake ? "Retake available" : "Secure MCQ assignment"}
-              </span>
+            <ul className="tex-notes">
+              {isRetake ? <li>You start fresh: new timer, no answers filled in. Your old scores stay in Results.</li> : null}
+              <li>If you leave this tab twice, the test is submitted.</li>
+              <li>You can exit and continue later from the same place.</li>
+              <li>Copy, paste and right-click are off during the test.</li>
+            </ul>
 
-              <h2 className="tex-question">
-                {hasResume ? (
-                  <>
-                    Pick up where you <i className="tex-accent">left off</i>
-                  </>
-                ) : isRetake ? (
-                  <>
-                    Ready for another <i className="tex-accent">attempt</i>
-                  </>
-                ) : (
-                  <>
-                    Before you <i className="tex-accent">start</i> the test
-                  </>
-                )}
-              </h2>
-              <p className="tex-lead">
-                {hasResume
-                  ? "Your answers and remaining time are restored. Continue when you're ready."
-                  : isRetake
-                    ? `You've completed ${attemptsCompleted} attempt${attemptsCompleted === 1 ? "" : "s"}. Starting again resets the timer and clears answers.`
-                    : "The timer starts when you click Start test. You can exit anytime to save progress."}
-              </p>
-
-              <ul className="tex-rules">
-                {[
-                  "Copy, paste, and right-click are disabled",
-                  "Leaving the tab twice auto-submits",
-                  "Exit saves answers and remaining time",
-                  "You can retake after submitting",
-                ].map((rule) => (
-                  <li key={rule}>
-                    <span aria-hidden>
-                      <Shield size={14} strokeWidth={2.4} />
-                    </span>
-                    {rule}
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <footer className="tex-foot">
-              <Link href={courseHref} className="tex-btn ghost">
-                Back to course
-              </Link>
-              <button
-                type="button"
-                className="tex-btn lime"
-                onClick={() => setStarted(true)}
-                disabled={questionCount === 0}
-              >
-                {isRetake && !hasResume ? <RotateCcw size={15} strokeWidth={2.4} aria-hidden /> : <Play size={15} strokeWidth={2.4} aria-hidden />}
-                {startLabel}
-                {isRetake && !hasResume && currentAttemptNumber >= 2 && <small>({currentAttemptNumber})</small>}
-              </button>
-            </footer>
+            <button type="button" className="tex-btn lime wide" onClick={() => setStarted(true)} disabled={questionCount === 0}>
+              {startLabel} <ArrowRight size={17} strokeWidth={2.4} aria-hidden />
+            </button>
           </section>
         </main>
       ) : (
@@ -480,7 +413,7 @@ export default function StudentTakeQuiz() {
       )}
 
       <AlertDialog open={exitOpen} onOpenChange={setExitOpen}>
-        <AlertDialogContent className="tex-dlg max-w-md gap-0 rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-7 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)]">
+        <AlertDialogContent className="tex-dlg max-w-md gap-0 rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-7 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)]">
           <AlertDialogHeader className="space-y-2 text-left">
             <AlertDialogTitle className="tex-dlg-title">
               Exit the test?

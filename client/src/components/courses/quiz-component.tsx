@@ -249,7 +249,7 @@ export default function QuizComponent({
 
   if (!questions || questions.length === 0) {
     return (
-      <div className="rounded-xl border border-warm-border bg-white p-8 text-center text-sm text-muted-foreground">
+      <div className="rounded-xl border border-warm-border bg-ui-card p-8 text-center text-sm text-muted-foreground">
         No questions available for this quiz.
       </div>
     );
@@ -399,7 +399,7 @@ export default function QuizComponent({
   if (isSecure && showResults) {
     const percent = Math.round((score / questions.length) * 100);
     const tone = percent >= 80 ? "good" : percent >= 60 ? "mid" : "low";
-    const stroke = tone === "good" ? "#d4ff3f" : tone === "mid" ? "#ffb547" : "#ff8fa6";
+    const stroke = tone === "good" ? "rgb(var(--c-accent))" : tone === "mid" ? "rgb(var(--c-amber))" : "rgb(var(--c-rose))";
     const r = 42;
     const c = 2 * Math.PI * r;
     return (
@@ -407,7 +407,7 @@ export default function QuizComponent({
         <section className="tex-card tex-score">
           <div className="tex-ring" style={{ width: 168, height: 168 }} role="img" aria-label={`Score ${percent}%`}>
             <svg viewBox="0 0 100 100" aria-hidden>
-              <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="9" />
+              <circle cx="50" cy="50" r={r} fill="none" stroke="rgb(var(--c-veil) / 0.1)" strokeWidth="9" />
               <circle
                 cx="50"
                 cy="50"
@@ -429,7 +429,7 @@ export default function QuizComponent({
             <h1>{title || "MCQ test"}</h1>
             <p className={cn("tex-cheer", tone)}>
               <Award size={18} aria-hidden />
-              {tone === "good" ? "Excellent work!" : tone === "mid" ? "Good effort — keep going." : "Keep practising — you'll get there."}
+              {tone === "good" ? "Excellent result" : tone === "mid" ? "Good result" : "Needs more practice"}
             </p>
             <div className="tex-score-stats">
               <div>
@@ -438,10 +438,6 @@ export default function QuizComponent({
                   <small>/{questions.length}</small>
                 </b>
                 <span>Correct answers</span>
-              </div>
-              <div>
-                <b>{percent}%</b>
-                <span>Overall score</span>
               </div>
               <div>
                 <b>{questions.length - score}</b>
@@ -509,7 +505,7 @@ export default function QuizComponent({
 
   // ——— Inline (non-secure) layout ———
   return (
-    <Card className="w-full border-warm-border bg-white/95 shadow-lg">
+    <Card className="w-full border-warm-border bg-ui-veil/95 shadow-lg">
       {!showResults ? (
         <>
           <CardHeader>
@@ -535,7 +531,7 @@ export default function QuizComponent({
                     "flex items-center space-x-2 rounded-lg border p-3 cursor-pointer transition-colors",
                     isOptionSelected(option.id)
                       ? "border-primary bg-primary/5"
-                      : "hover:bg-gray-50"
+                      : "hover:bg-ui-veil/5"
                   )}
                   onClick={() => handleOptionSelect(option.id)}
                 >
@@ -571,7 +567,7 @@ export default function QuizComponent({
           <CardHeader className="text-center">
             <CardTitle className="text-xl">Quiz Results</CardTitle>
             <div className="mt-2 flex justify-center">
-              <Award className="h-10 w-10 text-yellow-500" />
+              <Award className="h-10 w-10 text-ui-amber" />
             </div>
             <div className="mt-2 text-center">
               <p className="text-2xl font-bold">
@@ -592,14 +588,14 @@ export default function QuizComponent({
                     key={question.id}
                     className={cn(
                       "p-2.5 rounded-lg border text-sm",
-                      isCorrect ? "bg-green-50 border-green-100" : "bg-red-50 border-red-100"
+                      isCorrect ? "bg-ui-green/10 border-ui-green/30" : "bg-ui-rose/10 border-ui-rose/30"
                     )}
                   >
                     <div className="flex items-start gap-2">
                       {isCorrect ? (
-                        <Check className="h-4 w-4 text-green-600 mt-0.5" />
+                        <Check className="h-4 w-4 text-ui-green mt-0.5" />
                       ) : (
-                        <X className="h-4 w-4 text-red-600 mt-0.5" />
+                        <X className="h-4 w-4 text-ui-rose mt-0.5" />
                       )}
                       <div>
                         <p className="font-medium">{question.text}</p>

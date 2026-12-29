@@ -2,12 +2,13 @@
  * Lesson quizzes: saves each submitted try and reports on them.
  * The browser sends only the picked options; the score is counted here.
  */
-import type { Express, NextFunction, Request, Response } from "express";
+import type { Express } from "express";
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { batchEnrollments, courses, enrollments, examAttempts, exams, lessons, modules, quizAttempts, users } from "@shared/schema";
 import { parseLessonQuizData } from "@shared/course-quiz-data";
 import { db } from "./db";
+import { requireAdmin, requireUser } from "./guards";
 import { moduleGate } from "./module-access";
 import { storage } from "./storage";
 
@@ -21,17 +22,6 @@ const percent = (score: number, total: number) => (total > 0 ? Math.round((score
 const average = (list: number[]) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null);
 const fullName = (u: { firstName: string; lastName: string; username: string }) =>
   `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.username;
-
-function requireUser(req: Request, res: Response, next: NextFunction) {
-  if (req.isAuthenticated()) return next();
-  res.status(401).json({ message: "Please sign in." });
-}
-
-function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  const role = req.isAuthenticated() ? req.user!.role : null;
-  if (role === "admin" || role === "superadmin") return next();
-  res.status(403).json({ message: "Only admins can see this report." });
-}
 
 export function registerQuizAttemptRoutes(app: Express) {
   app.post("/api/quiz-attempts", requireUser, async (req, res) => {

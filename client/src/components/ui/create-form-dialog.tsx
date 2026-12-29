@@ -22,16 +22,16 @@ export type CreateFormDialogMaxWidth = keyof typeof maxWidthClass;
 
 /** Shared control look for create/add forms */
 export const createFormControlClass =
-  "h-11 rounded-xl border-border bg-white shadow-sm transition-all placeholder:text-[#A0AEC0] focus-visible:border-[#0F766E] focus-visible:ring-2 focus-visible:ring-[#0F766E]/25";
+  "h-11 rounded-xl border-border bg-ui-card shadow-sm transition-all placeholder:text-ui-dim focus-visible:border-ui-accent focus-visible:ring-2 focus-visible:ring-ui-accent/25";
 
 export const createFormControlGlassClass =
-  "h-11 rounded-xl border-white/[0.09] bg-[#0F0F18] text-[#F3F2FA] shadow-none placeholder:text-[#a3a1b8] focus-visible:border-[#D4FF3F]/60 focus-visible:ring-2 focus-visible:ring-[#D4FF3F]/20 focus-visible:ring-offset-0";
+  "h-11 rounded-xl border-ui-veil/[0.09] bg-ui-card text-ui-ink shadow-none placeholder:text-ui-dim focus-visible:border-ui-accent/60 focus-visible:ring-2 focus-visible:ring-ui-accent/20 focus-visible:ring-offset-0";
 
-export const createFormLabelClass = "text-[14px] font-semibold text-[#2D3748]";
-export const createFormLabelGlassClass = "text-[14px] font-semibold text-[#a3a1b8]";
+export const createFormLabelClass = "text-[14px] font-semibold text-ui-ink";
+export const createFormLabelGlassClass = "text-[14px] font-semibold text-ui-dim";
 
 export const glassSelectContentClass =
-  "ced-pop border-white/10 bg-[#13131E] text-[#F3F2FA]";
+  "ced-pop border-ui-veil/10 bg-ui-field text-ui-ink";
 
 type CreateFormDialogProps = {
   open: boolean;
@@ -65,8 +65,8 @@ export function CreateFormDialog({
         className={cn(
           "flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:rounded-[22px]",
           glass
-            ? "border-white/[0.09] bg-[#0f0f18] font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] sm:rounded-[28px]"
-            : "border-border bg-white shadow-[0_25px_60px_rgba(45,55,72,0.18)]",
+            ? "border-ui-veil/[0.09] bg-ui-card font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] sm:rounded-[28px]"
+            : "border-border bg-ui-card shadow-lg",
           maxWidthClass[maxWidth],
           className
         )}
@@ -74,15 +74,15 @@ export function CreateFormDialog({
         <div
           className={cn(
             "flex shrink-0 items-center gap-3 border-b px-5 py-4",
-            glass ? "border-white/[0.07] px-6 py-5" : "justify-center border-[#E8EEF2] bg-gradient-to-b from-[#FFFBF5] to-white px-6 pb-5 pt-6 text-center"
+            glass ? "border-ui-veil/[0.07] px-6 py-5" : "justify-center border-border bg-ui-field px-6 pb-5 pt-6 text-center"
           )}
         >
           <div
             className={cn(
-              "flex shrink-0 items-center justify-center rounded-xl text-white",
+              "flex shrink-0 items-center justify-center rounded-xl text-ui-on",
               glass
-                ? "h-12 w-12 rounded-2xl bg-[#D4FF3F] text-[#07070c] [&_svg]:h-6 [&_svg]:w-6 [&_svg]:text-[#07070c]"
-                : "mx-auto mb-3 h-14 w-14 rounded-2xl bg-accent-brand shadow-[0_10px_24px_rgba(15,118,110,0.35)]"
+                ? "h-12 w-12 rounded-2xl bg-ui-accent text-ui-on [&_svg]:h-6 [&_svg]:w-6 [&_svg]:text-ui-on"
+                : "mx-auto mb-3 h-14 w-14 rounded-2xl bg-accent-brand shadow-lg"
             )}
           >
             {icon}
@@ -91,7 +91,7 @@ export function CreateFormDialog({
             <DialogTitle
               className={cn(
                 "font-semibold tracking-tight",
-                glass ? "text-left font-[Fraunces,Georgia,serif] text-[24px] font-medium tracking-[-0.02em] text-[#F3F2FA]" : "text-center text-xl font-black text-[#2D3748]"
+                glass ? "text-left font-[Fraunces,Georgia,serif] text-[24px] font-medium tracking-[-0.02em] text-ui-ink" : "text-center text-xl font-black text-ui-ink"
               )}
             >
               {title}
@@ -100,7 +100,7 @@ export function CreateFormDialog({
               <DialogDescription
                 className={cn(
                   "mt-0.5 text-sm leading-relaxed",
-                  glass ? "text-left text-[#A3A1B8]" : "mx-auto max-w-md text-center text-muted-foreground"
+                  glass ? "text-left text-ui-dim" : "mx-auto max-w-md text-center text-muted-foreground"
                 )}
               >
                 {description}
@@ -109,10 +109,10 @@ export function CreateFormDialog({
           </div>
         </div>
 
-        <div className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", glass && "bg-[#0f0f18] px-6")}>{children}</div>
+        <div className={cn("min-h-0 flex-1 overflow-y-auto px-5 py-4", glass && "bg-ui-card px-6")}>{children}</div>
 
         {footer ? (
-          <div className={cn("shrink-0 border-t px-5 py-4", glass ? "border-white/[0.07] bg-[#0f0f18] px-6" : "border-[#E8EEF2] bg-[#FFFBF5]/80")}>
+          <div className={cn("shrink-0 border-t px-5 py-4", glass ? "border-ui-veil/[0.07] bg-ui-card px-6" : "border-border bg-ui-field")}>
             {footer}
           </div>
         ) : null}
@@ -141,16 +141,16 @@ export function FormSection({
     <section
       className={cn(
         "rounded-2xl border p-4 sm:p-5",
-        glass ? "rounded-[20px] border-white/[0.07] bg-[#13131E]" : "border-border bg-[#FFFBF5]/60",
+        glass ? "rounded-[20px] border-ui-veil/[0.07] bg-ui-field" : "border-border bg-ui-field",
         className
       )}
     >
       <div className="mb-4">
-        <h3 className={cn("text-[12px] font-semibold uppercase tracking-[0.14em]", glass ? "text-[12px] font-bold tracking-[0.16em] text-[#D4FF3F]" : "text-sm font-bold tracking-wide text-[#2D3748]")}>
+        <h3 className={cn("text-[12px] font-semibold uppercase tracking-[0.14em]", glass ? "text-[12px] font-bold tracking-[0.16em] text-ui-accent" : "text-sm font-bold tracking-wide text-ui-ink")}>
           {title}
         </h3>
         {description ? (
-          <p className={cn("mt-1 text-xs leading-relaxed", glass ? "text-[#A3A1B8]" : "text-muted-foreground")}>{description}</p>
+          <p className={cn("mt-1 text-xs leading-relaxed", glass ? "text-ui-dim" : "text-muted-foreground")}>{description}</p>
         ) : null}
       </div>
       {children}
@@ -198,8 +198,8 @@ export function CreateFormFooter({
         className={cn(
           "h-11 flex-1 rounded-xl font-semibold",
           glass
-            ? "rounded-full border-white/[0.12] bg-transparent font-extrabold text-[#F3F2FA] hover:bg-white/[0.05] hover:text-[#F3F2FA]"
-            : "border-border bg-white text-[#4A5568] hover:bg-white hover:text-[#2D3748]"
+            ? "rounded-full border-ui-veil/[0.12] bg-transparent font-extrabold text-ui-ink hover:bg-ui-veil/[0.05] hover:text-ui-ink"
+            : "border-border bg-ui-card text-ui-dim hover:bg-ui-card hover:text-ui-ink"
         )}
       >
         {cancelLabel}
@@ -211,8 +211,8 @@ export function CreateFormFooter({
         disabled={isPending || submitDisabled}
         variant="ghost"
         className={cn(
-          "h-11 flex-1 gap-2 rounded-xl font-semibold text-white hover:opacity-95",
-          glass ? "rounded-full border-0 bg-[#D4FF3F] font-extrabold text-[#07070c] hover:bg-[#E4FF7A] hover:text-[#07070c] hover:opacity-100" : "bg-accent-brand font-bold shadow-[0_8px_20px_rgba(15,118,110,0.3)]"
+          "h-11 flex-1 gap-2 rounded-xl font-semibold text-ui-on hover:opacity-95",
+          glass ? "rounded-full border-0 bg-ui-accent font-extrabold text-ui-on hover:bg-ui-accent-hover hover:text-ui-on hover:opacity-100" : "bg-accent-brand font-bold shadow-lg"
         )}
       >
         {isPending ? (

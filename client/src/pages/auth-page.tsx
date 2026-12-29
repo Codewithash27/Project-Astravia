@@ -11,7 +11,7 @@ import { RegisterWizard } from "@/components/auth/RegisterWizard";
 
 // Login form schema
 const loginSchema = z.object({
-  username: z.string().min(1, "Username is required"),
+  username: z.string().trim().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
 });
 

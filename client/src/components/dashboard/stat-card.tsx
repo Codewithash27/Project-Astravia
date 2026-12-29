@@ -15,7 +15,6 @@ export function StatCard({ label, value, hint, tone }: StatCardProps) {
       <span className="k">{label}</span>
       <strong>{value}</strong>
       <p>{hint}</p>
-      <span className="dsh-kpi-ring" aria-hidden />
     </article>
   );
 }

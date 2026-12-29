@@ -8,6 +8,9 @@ import { registerPasswordResetRoutes } from "./password-reset";
 import { securityHeaders, unlockLogin } from "./security";
 import { registerPaymentRoutes } from "./payments";
 import { registerQuizAttemptRoutes } from "./quiz-attempts";
+import { notifyGraded, notifyNewExam, registerNotificationRoutes } from "./notifications";
+import { registerStudyRoutes } from "./study";
+import { registerForumRoutes } from "./forum";
 import { moduleGate, registerModuleAccessRoutes } from "./module-access";
 import { requireAnyAi } from "./assistant-limit";
 import { featureGate, notInPlan, registerFeatureRoutes } from "./feature-access";
@@ -69,6 +72,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerFeatureRoutes(app);
   registerPasswordResetRoutes(app);
   registerQuizAttemptRoutes(app);
+  registerNotificationRoutes(app);
+  registerStudyRoutes(app);
+  registerForumRoutes(app);
 
   // Middleware to check if user is authenticated
   const isAuthenticated = (req: any, res: any, next: any) => {
@@ -1240,6 +1246,7 @@ app.delete("/api/users/:id", isAdmin, async (req, res) => {
       }
       
       const exam = await storage.createExam(validatedData);
+      await notifyNewExam(exam, course.title);
       res.status(201).json(exam);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -3347,10 +3354,18 @@ app.delete("/api/users/:id", isAdmin, async (req, res) => {
       }
 
       if (!feedback) {
-        return res.status(400).json({ message: "Instructor feedback is required for theory exams" });
+        return res.status(400).json({ message: "Write some feedback for the student" });
       }
 
-      const attempt = await storage.gradeExamAttempt(attemptId, feedback, req.user!.tenantId);
+      const marks = z
+        .object({ score: z.number().int().min(0), maxScore: z.number().int().min(1).max(1000) })
+        .refine((m) => m.score <= m.maxScore)
+        .safeParse(req.body);
+      if (!marks.success) {
+        return res.status(400).json({ message: "Enter whole marks, not more than the total" });
+      }
+
+      const attempt = await storage.gradeExamAttempt(attemptId, { feedback, ...marks.data }, req.user!.tenantId);
 
       await storage.createActivityLog({
         userId: existing.userId,
@@ -3359,6 +3374,7 @@ app.delete("/api/users/:id", isAdmin, async (req, res) => {
         resourceType: "exam",
         tenantId: req.user!.tenantId,
       });
+      if (!existing.reviewedAt) await notifyGraded(existing.userId, exam.title); // not again when feedback is edited
 
       res.json(attempt);
     } catch (error) {

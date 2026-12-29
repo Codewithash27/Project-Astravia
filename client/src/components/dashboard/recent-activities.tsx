@@ -95,7 +95,7 @@ export default function RecentActivities({
   return (
     <Card
       className={cn(
-        "border border-white/20 bg-white/70 shadow-xl backdrop-blur-sm",
+        "border border-ui-veil/20 bg-ui-veil/70 shadow-xl backdrop-blur-sm",
         fillHeight && "flex h-full min-h-0 flex-col overflow-hidden",
         className
       )}
@@ -158,7 +158,7 @@ export default function RecentActivities({
             <Button
               variant="ghost"
               size="sm"
-              className="group mt-2 w-full shrink-0 justify-between rounded-xl text-sm font-medium text-gray-700 hover:bg-white/50"
+              className="group mt-2 w-full shrink-0 justify-between rounded-xl text-sm font-medium text-gray-700 hover:bg-ui-veil/50"
               asChild
             >
               <a href={viewAllHref}>

@@ -92,17 +92,17 @@ export default function VideoComponent({ videoUrl }: VideoComponentProps) {
   if (error) {
     return (
       <div className="my-4">
-        <Card className="overflow-hidden border-orange-200 bg-orange-50">
+        <Card className="overflow-hidden border-ui-amber/30 bg-ui-amber/10">
           <CardContent className="p-4">
             <div className="flex flex-col">
-              <p className="text-sm text-orange-700 mb-2">
+              <p className="text-sm text-ui-amber mb-2">
                 {error}
               </p>
               <a 
                 href={videoUrl} 
                 target="_blank" 
                 rel="noopener noreferrer" 
-                className="text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                className="text-ui-accent hover:underline flex items-center gap-1"
               >
                 View original link <ExternalLink className="h-4 w-4" />
               </a>
@@ -127,14 +127,14 @@ export default function VideoComponent({ videoUrl }: VideoComponentProps) {
                 </div>
                 <span className="font-medium">Twitter Post</span>
               </div>
-              <p className="text-sm text-gray-600 mb-3">
+              <p className="text-sm text-ui-dim mb-3">
                 This content is hosted on Twitter. View the original post for the full experience.
               </p>
               <a 
                 href={videoUrl} 
                 target="_blank" 
                 rel="noopener noreferrer" 
-                className="text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                className="text-ui-accent hover:underline flex items-center gap-1"
               >
                 <Button variant="outline" size="sm" className="w-full justify-center">
                   View on Twitter <ExternalLink className="h-4 w-4 ml-1" />
@@ -154,17 +154,17 @@ export default function VideoComponent({ videoUrl }: VideoComponentProps) {
           <CardContent className="p-4">
             <div className="flex flex-col">
               <div className="flex items-center mb-2">
-                <Play className="h-5 w-5 text-gray-500 mr-2" /> 
+                <Play className="h-5 w-5 text-ui-dim mr-2" /> 
                 <span className="font-medium">Video Content</span>
               </div>
-              <p className="text-sm text-gray-600 mb-3">
+              <p className="text-sm text-ui-dim mb-3">
                 This content is linked from an external source.
               </p>
               <a 
                 href={videoUrl} 
                 target="_blank" 
                 rel="noopener noreferrer" 
-                className="text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                className="text-ui-accent hover:underline flex items-center gap-1"
               >
                 <Button variant="outline" size="sm" className="w-full justify-center">
                   Open video link <ExternalLink className="h-4 w-4 ml-1" />

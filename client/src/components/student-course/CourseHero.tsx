@@ -52,18 +52,6 @@ export function CourseHero({
         <div className="scp-brand">
           <MobileMenuButton />
         </div>
-        <div className="scp-user">
-          <span>
-            {greeting}, {name}
-          </span>
-          {photo ? (
-            <img src={photo} alt="" className="scp-avatar" />
-          ) : (
-            <span className="scp-avatar" aria-hidden>
-              {initials}
-            </span>
-          )}
-        </div>
       </div>
 
       <Link href="/student/my-courses" className="scp-back">
@@ -86,15 +74,6 @@ export function CourseHero({
           </h1>
         </div>
         <div className="scp-hero-side">
-          {progress != null ? (
-            <div className="scp-progress">
-              <span className="k">Progress</span>
-              <strong>{progress}%</strong>
-              <span className="scp-bar" aria-hidden>
-                <span style={{ width: `${Math.max(0, Math.min(100, progress))}%` }} />
-              </span>
-            </div>
-          ) : null}
           <CourseTabs value={tab} onChange={onTab} />
         </div>
       </div>

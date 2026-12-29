@@ -83,12 +83,12 @@ async function insertCertificate(values: Omit<typeof certificates.$inferInsert, 
 // ---------------------------------------------------------------- PDF
 
 const C = {
-  bg: rgb(0.039, 0.039, 0.071),
-  panel: rgb(0.059, 0.059, 0.094),
-  lime: rgb(0.831, 1, 0.247),
-  violet: rgb(0.486, 0.424, 1),
-  text: rgb(0.953, 0.949, 0.98),
-  muted: rgb(0.64, 0.63, 0.72),
+  bg: rgb(0.055, 0.063, 0.071),
+  panel: rgb(0.078, 0.09, 0.102),
+  mint: rgb(0.31, 0.878, 0.627),
+  emerald: rgb(0.086, 0.525, 0.353),
+  text: rgb(0.949, 0.961, 0.965),
+  muted: rgb(0.63, 0.663, 0.694),
 };
 
 /** The standard PDF fonts only cover Latin-1: swap anything else so drawing never throws. */
@@ -147,14 +147,14 @@ async function buildPdf(cert: Certificate, institute: string, url: string) {
   page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: C.bg });
   // Stacked faint circles fake a soft radial glow (PDF has no blur).
   for (let i = 0; i < 14; i++) {
-    page.drawCircle({ x: W - 70, y: H - 50, size: 300 - i * 20, color: C.lime, opacity: 0.009 });
-    page.drawCircle({ x: 60, y: 40, size: 280 - i * 19, color: C.violet, opacity: 0.016 });
+    page.drawCircle({ x: W - 70, y: H - 50, size: 300 - i * 20, color: C.mint, opacity: 0.009 });
+    page.drawCircle({ x: 60, y: 40, size: 280 - i * 19, color: C.emerald, opacity: 0.016 });
   }
-  page.drawRectangle({ x: 22, y: 22, width: W - 44, height: H - 44, borderColor: C.lime, borderWidth: 1.2, borderOpacity: 0.55 });
+  page.drawRectangle({ x: 22, y: 22, width: W - 44, height: H - 44, borderColor: C.mint, borderWidth: 1.2, borderOpacity: 0.55 });
   page.drawRectangle({ x: 30, y: 30, width: W - 60, height: H - 60, borderColor: C.text, borderWidth: 0.5, borderOpacity: 0.12 });
 
   // Top bar: institute (left), certificate id (right)
-  page.drawRectangle({ x: 60, y: H - 78, width: 10, height: 10, color: C.lime });
+  page.drawRectangle({ x: 60, y: H - 78, width: 10, height: 10, color: C.mint });
   spaced(page, institute.toUpperCase(), 78, H - 77, bold, 10, C.text, 1.6);
   const idText = `ID  ${cert.code}`;
   spaced(page, idText, W - 60 - spacedWidth(idText, bold, 9, 1.2), H - 76, bold, 9, C.muted, 1.2);
@@ -162,17 +162,17 @@ async function buildPdf(cert: Certificate, institute: string, url: string) {
   // Badge
   const bx = W / 2;
   const by = H - 132;
-  page.drawCircle({ x: bx, y: by, size: 26, color: C.lime, opacity: 0.12 });
-  page.drawCircle({ x: bx, y: by, size: 19, color: C.lime });
+  page.drawCircle({ x: bx, y: by, size: 26, color: C.mint, opacity: 0.12 });
+  page.drawCircle({ x: bx, y: by, size: 19, color: C.mint });
   page.drawSvgPath("M -8 0 L -2.5 6 L 8.5 -6", { x: bx, y: by, borderColor: C.bg, borderWidth: 3.2 });
 
-  centered(page, "CERTIFICATE OF COMPLETION", H - 196, bold, 13, C.lime, 4);
+  centered(page, "CERTIFICATE OF COMPLETION", H - 196, bold, 13, C.mint, 4);
   centered(page, "This is to certify that", H - 236, serifItalic, 16, C.muted);
 
   const name = safe(cert.studentName);
   const nameSize = fitSize(serif, name, 50, W - 200, 24);
   centered(page, name, H - 300, serif, nameSize, C.text);
-  page.drawRectangle({ x: W / 2 - 150, y: H - 318, width: 300, height: 1.4, color: C.lime });
+  page.drawRectangle({ x: W / 2 - 150, y: H - 318, width: 300, height: 1.4, color: C.mint });
 
   centered(page, "has successfully completed the course", H - 352, serifItalic, 16, C.muted);
   const title = safe(cert.courseTitle);
@@ -184,7 +184,7 @@ async function buildPdf(cert: Certificate, institute: string, url: string) {
   page.drawText(safe(issued), { x: 70, y: 100, size: 15, font: serif, color: C.text });
   page.drawRectangle({ x: 70, y: 90, width: 170, height: 0.6, color: C.text, opacity: 0.25 });
 
-  page.drawRectangle({ x: W / 2 - 100, y: 112, width: 200, height: 0.8, color: C.lime, opacity: 0.7 });
+  page.drawRectangle({ x: W / 2 - 100, y: 112, width: 200, height: 0.8, color: C.mint, opacity: 0.7 });
   page.drawText(safe(institute), {
     x: W / 2 - serif.widthOfTextAtSize(safe(institute), 13) / 2,
     y: 92,
@@ -199,13 +199,13 @@ async function buildPdf(cert: Certificate, institute: string, url: string) {
     margin: 1,
     width: 240,
     errorCorrectionLevel: "M",
-    color: { dark: "#0A0A12", light: "#D4FF3F" },
+    color: { dark: "#0B0F0E", light: "#4FE0A0" },
   });
   const qrImage = await pdf.embedPng(qr);
   const qs = 76;
   page.drawImage(qrImage, { x: W - 66 - qs, y: 62, width: qs, height: qs });
   const scan = "SCAN TO VERIFY";
-  spaced(page, scan, W - 78 - qs - spacedWidth(scan, bold, 8, 1.4), 112, bold, 8, C.lime, 1.4);
+  spaced(page, scan, W - 78 - qs - spacedWidth(scan, bold, 8, 1.4), 112, bold, 8, C.mint, 1.4);
   const shortUrl = safe(url.replace(/^https?:\/\//, ""));
   const urlSize = fitSize(sans, shortUrl, 8, 190, 5);
   page.drawText(shortUrl, { x: W - 78 - qs - sans.widthOfTextAtSize(shortUrl, urlSize), y: 98, size: urlSize, font: sans, color: C.muted });

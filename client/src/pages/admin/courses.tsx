@@ -2,16 +2,21 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import CourseEditor from "@/components/courses/course-editor";
 import { PageHeader } from "@/components/courses/library/page-header";
-import { FilterPills, type LibraryFilter } from "@/components/courses/library/filter-pills";
-import { CourseCard } from "@/components/courses/library/course-card";
+import { FactLine } from "@/components/dashboard/fact-line";
+import { TablePager } from "@/components/ui/table-pager";
+import { DashSkeleton } from "@/components/dashboard/DashboardShell";
+import { cn } from "@/lib/utils";
+import { Link } from "wouter";
 import { AssignStudentsDialog } from "@/components/courses/assign-students-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Plus,
   Trash2,
   Users,
-  ChevronLeft,
-  ChevronRight,
+  Eye,
+  Pencil,
+  Search,
+  UserPlus,
 } from "lucide-react";
 import { useClientPagination } from "@/hooks/use-client-pagination";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
@@ -27,18 +32,15 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { getCourseThumbnailSrc } from "@/lib/course-thumbnail";
-import { getProfilePhotoSrc } from "@/lib/profile-photo";
 
-function pageWindow(page: number, pageCount: number) {
-  if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1);
-  const start = Math.max(1, Math.min(page - 2, pageCount - 4));
-  return Array.from({ length: 5 }, (_, index) => start + index);
-}
+const COURSES_PAGE_SIZE = 10;
 
-const COURSES_PAGE_SIZE = 6;
-
-const pagerButton =
-  "grid h-10 w-10 place-items-center rounded-full border border-white/15 text-sm font-extrabold text-[#A3A1B8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F] disabled:opacity-40";
+const COURSE_FILTERS: { id: string; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "beginner", label: "Beginner" },
+  { id: "intermediate", label: "Intermediate" },
+  { id: "advanced", label: "Advanced" },
+];
 
 export default function AdminCourses() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -49,7 +51,6 @@ export default function AdminCourses() {
   const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
   const [initialEnrolledIds, setInitialEnrolledIds] = useState<number[]>([]);
   const [batchLockedUserIds, setBatchLockedUserIds] = useState<number[]>([]);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [levelFilter, setLevelFilter] = useState<string>("all");
   const assignSelectionReady = useRef(false);
   const { toast } = useToast();
@@ -69,7 +70,6 @@ export default function AdminCourses() {
   type CourseRoster = {
     count: number;
     averageProgress: number | null;
-    userIds: number[];
   };
 
   const { data: courseRosters = {} } = useQuery<Record<number, CourseRoster>>({
@@ -82,7 +82,7 @@ export default function AdminCourses() {
             const res = await apiRequest("GET", `/api/enrollments/course/${course.id}`);
             const list = await res.json();
             if (!Array.isArray(list) || list.length === 0) {
-              return [course.id, { count: 0, averageProgress: null, userIds: [] }] as const;
+              return [course.id, { count: 0, averageProgress: null }] as const;
             }
             const progresses = list
               .map((row: { progress?: number }) => Number(row.progress))
@@ -90,13 +90,9 @@ export default function AdminCourses() {
             const averageProgress = progresses.length
               ? Math.round(progresses.reduce((sum: number, value: number) => sum + value, 0) / progresses.length)
               : null;
-            const userIds = list
-              .map((row: { userId?: number }) => Number(row.userId))
-              .filter((id: number) => Number.isFinite(id))
-              .slice(0, 3);
-            return [course.id, { count: list.length, averageProgress, userIds }] as const;
+            return [course.id, { count: list.length, averageProgress }] as const;
           } catch {
-            return [course.id, { count: 0, averageProgress: null, userIds: [] }] as const;
+            return [course.id, { count: 0, averageProgress: null }] as const;
           }
         })
       );
@@ -307,177 +303,173 @@ export default function AdminCourses() {
         const matchesSearch =
           (course.title?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
           (course.description?.toLowerCase() || "").includes(searchTerm.toLowerCase());
-        const matchesStatus = statusFilter === "all" || course.status === statusFilter;
-        const matchesLevel = levelFilter === "all" || course.difficulty === levelFilter;
-        return matchesSearch && matchesStatus && matchesLevel;
+        const matchesLevel = levelFilter === "all" || String(course.difficulty || "").toLowerCase() === levelFilter;
+        return matchesSearch && matchesLevel;
       }),
-    [courses, searchTerm, statusFilter, levelFilter]
+    [courses, searchTerm, levelFilter]
   );
 
-  const { page, pageCount, pageItems, setPage } = useClientPagination(
+  const { page, total, pageCount, pageItems, setPage } = useClientPagination(
     filteredCourses,
     COURSES_PAGE_SIZE
   );
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm, statusFilter, levelFilter, setPage]);
+  }, [searchTerm, levelFilter, setPage]);
 
-  const libraryFilter: LibraryFilter =
-    statusFilter === "active" && levelFilter === "all"
-      ? "active"
-      : levelFilter === "beginner" && statusFilter === "all"
-        ? "beginner"
-        : levelFilter === "intermediate" && statusFilter === "all"
-          ? "intermediate"
-          : "all";
-
-  const setLibraryFilter = (next: LibraryFilter) => {
-    if (next === "active") {
-      setStatusFilter("active");
-      setLevelFilter("all");
-      return;
-    }
-    if (next === "beginner" || next === "intermediate") {
-      setStatusFilter("all");
-      setLevelFilter(next);
-      return;
-    }
-    setStatusFilter("all");
-    setLevelFilter("all");
-  };
-
-  const courseMeta = (course: any) => {
-    const parts: string[] = [];
-    if (course.category) parts.push(String(course.category));
-    if (course.duration != null && course.duration !== "") {
-      parts.push(`${course.duration} weeks`);
-    }
-    return parts.length ? parts.join(" · ") : null;
-  };
-
-  const peopleFor = (courseId: number) => {
-    const ids = courseRosters[courseId]?.userIds ?? [];
-    return ids.flatMap((id) => {
-      const person = allUsers.find((user) => Number(user.id) === id);
-      if (!person) return [];
-      const initials =
-        `${person.firstName?.charAt(0) || ""}${person.lastName?.charAt(0) || ""}`.toUpperCase();
-      return [{
-        id,
-        initials: initials || person.username?.slice(0, 2).toUpperCase() || "",
-        photo: getProfilePhotoSrc(person.profilePhoto),
-      }];
-    });
-  };
+  const rosters = Object.values(courseRosters).filter((roster) => roster.count > 0 && roster.averageProgress != null);
+  // the same figure as the dashboard: the average of the courses, each counted once
+  const averageProgress = rosters.length
+    ? Math.round(rosters.reduce((sum, roster) => sum + (roster.averageProgress ?? 0), 0) / rosters.length)
+    : null;
 
   return (
     <DashboardLayout>
-      <PageHeader
-        search={searchTerm}
-        onSearch={setSearchTerm}
-        onCreate={handleCreateCourse}
-      />
-      <FilterPills value={libraryFilter} total={courses.length} onChange={setLibraryFilter} />
+      <PageHeader onCreate={handleCreateCourse}>
+        <FactLine
+          items={[
+            [isLoadingCourses ? "—" : courses.reduce((sum, course) => sum + getEnrollmentCount(course), 0), "enrollments"],
+            [averageProgress == null ? "—" : `${averageProgress}%`, "average progress"],
+          ]}
+        />
+      </PageHeader>
 
-      {isLoadingCourses ? (
-        <div className="course-grid" aria-busy="true">
-          {[0, 1, 2, 3, 4, 5].map((item) => (
-            <div key={item} className="course-skeleton" />
-          ))}
-        </div>
-      ) : coursesError ? (
-        <div className="lib-state">
-          <h2>Couldn&apos;t load courses</h2>
-          <button type="button" className="lib-new" onClick={() => refetchCourses()}>
-            Try again
-          </button>
-        </div>
-      ) : courses.length === 0 ? (
-        <div className="lib-state">
-          <h2>No courses yet</h2>
-          <button type="button" className="lib-new" onClick={handleCreateCourse}>
-            <Plus strokeWidth={2.4} aria-hidden />
-            New course
-          </button>
-        </div>
-      ) : filteredCourses.length === 0 ? (
-        <div className="lib-state">
-          <h2>No courses match</h2>
-        </div>
-      ) : (
-        <>
-          <div className="course-grid">
-            {pageItems.map((course: any) => {
-              const tone = Math.max(0, courses.findIndex((item) => item.id === course.id));
-              const roster = courseRosters[course.id];
-              return (
-                <CourseCard
-                  key={course.id}
-                  href={`/admin/courses/${course.id}/progress`}
-                  title={course.title}
-                  tone={tone}
-                  thumbnail={getCourseThumbnailSrc(course.thumbnail)}
-                  level={course.difficulty ? String(course.difficulty).toUpperCase() : null}
-                  meta={courseMeta(course)}
-                  people={peopleFor(course.id)}
-                  enrolled={getEnrollmentCount(course)}
-                  progress={roster && roster.count > 0 ? roster.averageProgress : null}
-                  onEdit={() => handleEditCourse(course)}
-                  onAssign={() => openAssignDialog(course)}
-                  onView={() => {
-                    window.location.href = `/admin/courses/${course.id}/progress`;
-                  }}
-                  onDelete={() => handleDeleteCourse(course)}
-                />
-              );
-            })}
+      <section className="dsh-card dt-card">
+        <div className="cmt-card-head">
+          <div className="crt-tabs" role="group" aria-label="Filter courses">
+            {COURSE_FILTERS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={levelFilter === option.id}
+                className={cn(levelFilter === option.id && "on")}
+                onClick={() => setLevelFilter(option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
-          {pageCount > 1 ? (
-            <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Course pages">
-              <ActionTooltip label="Previous page" side="top" className="course-tip">
-                <button
-                  type="button"
-                  aria-label="Previous page"
-                  onClick={() => setPage(page - 1)}
-                  disabled={page <= 1}
-                  className={pagerButton}
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden />
-                </button>
-              </ActionTooltip>
-              {pageWindow(page, pageCount).map((number) => (
-                <ActionTooltip key={number} label={`Page ${number}`} side="top" className="course-tip">
-                  <button
-                    type="button"
-                    aria-label={`Page ${number}`}
-                    aria-current={number === page ? "page" : undefined}
-                    onClick={() => setPage(number)}
-                    className={
-                      number === page
-                        ? "grid h-10 w-10 place-items-center rounded-full bg-[#D4FF3F] text-sm font-extrabold text-[#07070c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F]"
-                        : pagerButton
-                    }
-                  >
-                    {number}
-                  </button>
-                </ActionTooltip>
-              ))}
-              <ActionTooltip label="Next page" side="top" className="course-tip">
-                <button
-                  type="button"
-                  aria-label="Next page"
-                  onClick={() => setPage(page + 1)}
-                  disabled={page >= pageCount}
-                  className={pagerButton}
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden />
-                </button>
-              </ActionTooltip>
-            </nav>
-          ) : null}
-        </>
-      )}
+          <label className="res-search crt-search">
+            <Search strokeWidth={2} aria-hidden />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search courses..."
+              aria-label="Search courses"
+            />
+          </label>
+        </div>
+        {isLoadingCourses ? (
+          <div className="res-list">
+            <DashSkeleton />
+            <DashSkeleton />
+          </div>
+        ) : coursesError ? (
+          <div className="lib-state">
+            <h2>Couldn&apos;t load courses</h2>
+            <button type="button" className="lib-new" onClick={() => refetchCourses()}>
+              Try again
+            </button>
+          </div>
+        ) : courses.length === 0 ? (
+          <div className="lib-state">
+            <h2>No courses yet</h2>
+            <button type="button" className="lib-new" onClick={handleCreateCourse}>
+              <Plus strokeWidth={2.4} aria-hidden />
+              New course
+            </button>
+          </div>
+        ) : filteredCourses.length === 0 ? (
+          <div className="lib-state">
+            <h2>No courses match</h2>
+          </div>
+        ) : (
+          <table className="dt">
+            <thead className="sr-only">
+              <tr>
+                <th scope="col">Course</th>
+                <th scope="col" className="lo">Level and duration</th>
+                <th scope="col" className="lo">Students</th>
+                <th scope="col" className="mid">Avg. progress</th>
+                <th scope="col" className="act"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {pageItems.map((course: any) => {
+                const href = `/admin/courses/${course.id}/progress`;
+                const roster = courseRosters[course.id];
+                const progress = roster && roster.count > 0 ? roster.averageProgress : null;
+                const thumbnail = getCourseThumbnailSrc(course.thumbnail);
+                return (
+                  <tr key={course.id}>
+                    <td>
+                      <Link href={href} className="bat-name">
+                        <span className="dt-thumb">
+                          {thumbnail ? <img src={thumbnail} alt="" /> : String(course.title || "C").charAt(0).toUpperCase()}
+                        </span>
+                        <span>
+                          <strong>{course.title}</strong>
+                          <small>
+                            {course.category}
+                            {progress != null ? <span className="dt-sm">· {progress}%</span> : null}
+                          </small>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="lo">
+                      <b className="cap">{course.difficulty || "–"}</b>
+                      <small>{course.duration ? `${course.duration} weeks` : "No duration"}</small>
+                    </td>
+                    <td className="lo">
+                      <b>{getEnrollmentCount(course)}</b>
+                      <small>{getEnrollmentCount(course) === 1 ? "student" : "students"}</small>
+                    </td>
+                    <td className="mid prog">
+                      {progress != null ? (
+                        <>
+                          <b>{progress}% done</b>
+                          <span className="rpt-track"><i style={{ width: `${progress}%` }} /></span>
+                        </>
+                      ) : (
+                        <b className="dim">–</b>
+                      )}
+                    </td>
+                    <td className="act">
+                      <span>
+                        <ActionTooltip label="View" className="course-tip">
+                          <Link href={href} className="crt-icon" aria-label={`View ${course.title}`}>
+                            <Eye size={16} aria-hidden />
+                          </Link>
+                        </ActionTooltip>
+                        <ActionTooltip label="Edit" className="course-tip">
+                          <button type="button" className="crt-icon" aria-label={`Edit ${course.title}`} onClick={() => handleEditCourse(course)}>
+                            <Pencil size={16} aria-hidden />
+                          </button>
+                        </ActionTooltip>
+                        <ActionTooltip label="Assign students" className="course-tip">
+                          <button type="button" className="crt-icon" aria-label={`Assign students to ${course.title}`} onClick={() => openAssignDialog(course)}>
+                            <UserPlus size={16} aria-hidden />
+                          </button>
+                        </ActionTooltip>
+                        <ActionTooltip label="Delete" className="course-tip">
+                          <button type="button" className="crt-icon danger" aria-label={`Delete ${course.title}`} onClick={() => handleDeleteCourse(course)}>
+                            <Trash2 size={16} aria-hidden />
+                          </button>
+                        </ActionTooltip>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        {!isLoadingCourses && !coursesError ? (
+          <TablePager page={page} pageCount={pageCount} pageSize={COURSES_PAGE_SIZE} total={total} noun={total === 1 ? "course" : "courses"} onPage={setPage} />
+        ) : null}
+      </section>
 
       <CourseEditor
         key={selectedCourse?.id || "new-course"}
@@ -504,8 +496,8 @@ export default function AdminCourses() {
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-red-100">
-              <Trash2 className="h-6 w-6 text-red-600" />
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-rose/15">
+              <Trash2 className="h-6 w-6 text-ui-rose" />
             </div>
             <DialogTitle className="text-center text-lg">Delete Course</DialogTitle>
             <DialogDescription className="text-center text-[16px]">
@@ -513,7 +505,7 @@ export default function AdminCourses() {
                 `Are you sure you want to delete "${selectedCourse.title}"? This cannot be undone.`}
             </DialogDescription>
           </DialogHeader>
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <div className="rounded-xl border border-ui-amber/30 bg-ui-amber/10 p-3 text-sm text-ui-amber">
             <div className="flex gap-2">
               <Users className="mt-0.5 h-4 w-4 shrink-0" />
               <p>Course content, enrollments, and progress data will be removed.</p>

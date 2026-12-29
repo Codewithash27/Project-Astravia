@@ -107,7 +107,6 @@ export default function AdminDashboard() {
     <DashboardLayout>
       <DashboardShell>
         <PageGreeting
-          workspace="Admin"
           greeting={getTimeGreeting().text}
           firstName={firstName}
           photo={getProfilePhotoSrc(user?.profilePhoto)}
@@ -131,7 +130,6 @@ export default function AdminDashboard() {
                 />
                 <p className="dsh-foot">
                   Batches average {avgBatch}%
-                  <span>{stats.totalStudents} students</span>
                 </p>
               </>
             )}

@@ -1109,15 +1109,15 @@ export default function CourseEditor({ open, onOpenChange, course }: CourseEdito
   const getLessonIcon = (contentType: string) => {
     switch (contentType) {
       case 'video':
-        return <Video className="h-5 w-5 text-blue-500 mr-2" />;
+        return <Video className="h-5 w-5 text-ui-cyan mr-2" />;
       case 'text':
-        return <FileText className="h-5 w-5 text-green-500 mr-2" />;
+        return <FileText className="h-5 w-5 text-ui-green mr-2" />;
       case 'pdf':
-        return <FileText className="h-5 w-5 text-red-500 mr-2" />;
+        return <FileText className="h-5 w-5 text-ui-rose mr-2" />;
       case 'quiz':
-        return <Edit className="h-5 w-5 text-teal-600 mr-2" />;
+        return <Edit className="h-5 w-5 text-ui-violet-ink mr-2" />;
       default:
-        return <FileText className="h-5 w-5 text-gray-500 mr-2" />;
+        return <FileText className="h-5 w-5 text-ui-dim mr-2" />;
     }
   };
 

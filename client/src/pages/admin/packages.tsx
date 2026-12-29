@@ -131,7 +131,7 @@ const emptyForm: FormState = {
 };
 
 const DIALOG =
-  "max-h-[92vh] max-w-2xl gap-0 overflow-y-auto rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] [&>button.absolute]:hidden";
+  "max-h-[92vh] max-w-2xl gap-0 overflow-y-auto rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden";
 
 function Field({ label, hint, wide, children }: { label: string; hint?: React.ReactNode; wide?: boolean; children: React.ReactNode }) {
   return (
@@ -266,7 +266,7 @@ function PackageDialog({
                 </>
               )}
             </DialogTitle>
-            <DialogDescription className="text-sm text-[#A3A1B8]">
+            <DialogDescription className="text-sm text-ui-dim">
               Pick one course, or several to sell as a bundle. Buyers get them right after paying.
             </DialogDescription>
           </DialogHeader>
@@ -804,7 +804,7 @@ export default function AdminPackagesPage() {
   return (
     <DashboardLayout>
       <div className="dsh res pkg">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
@@ -815,16 +815,15 @@ export default function AdminPackagesPage() {
             </h1>
           </div>
           <HeaderIconButton label="New package" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={openNew} />
+          <FactLine
+            items={[
+              [loadingOrders ? "—" : inr(stats.revenue), "collected this month"],
+              [loadingOrders ? "—" : stats.paidMonth, stats.paidMonth === 1 ? "paid order" : "paid orders"],
+              [loadingOrders ? "—" : stats.failed, "not completed"],
+              [loadingPackages ? "—" : `${stats.onSale} of ${packages.length}`, "packages on sale"],
+            ]}
+          />
         </header>
-
-        <FactLine
-          items={[
-            [loadingOrders ? "—" : inr(stats.revenue), "collected this month"],
-            [loadingOrders ? "—" : stats.paidMonth, stats.paidMonth === 1 ? "paid order" : "paid orders"],
-            [loadingOrders ? "—" : stats.failed, "not completed"],
-            [loadingPackages ? "—" : `${stats.onSale} of ${packages.length}`, "packages on sale"],
-          ]}
-        />
 
         <section className="dsh-card pkg-card">
           <div className="cmt-card-head">

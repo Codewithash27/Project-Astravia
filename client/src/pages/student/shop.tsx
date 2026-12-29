@@ -1,17 +1,19 @@
 import { ASSISTANT } from "@shared/brand";
-import { useState, type KeyboardEvent } from "react";
+import { useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { ArrowRight, Check, Minus, ShoppingCart } from "lucide-react";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { DashSkeleton } from "@/components/dashboard/DashboardShell";
-import { PlanCover } from "@/components/shop/plan-cover";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { HeaderIconButton } from "@/components/ui/header-icon-button";
 import { useCart } from "@/hooks/use-cart";
 import { useShop, type CourseOffer, type Shop, type ShopCourse } from "@/hooks/use-shop";
+import eliteArt from "@/assets/plans/elite.webp";
+import flowArt from "@/assets/plans/flow.webp";
+import sparkArt from "@/assets/plans/spark.webp";
 import { getCourseThumbnailSrc } from "@/lib/course-thumbnail";
 import { cn } from "@/lib/utils";
-import { planLabel, plans, type PlanId } from "@shared/plans";
+import { featureInfo, planLabel, plans, type PlanId } from "@shared/plans";
 
 /*
  * The student shop: Courses, and Features (the plans that work on every course the student has).
@@ -39,25 +41,23 @@ function CourseFace({ course }: { course: ShopCourse }) {
   );
 }
 
-/** A bundle is a pile of books, one per course. */
+/** A bundle lists the courses inside it. */
 function BundleFace({ title, courses }: { title: string; courses: ShopCourse[] }) {
   const shown = courses.slice(0, 5);
   return (
-    <div className="shp-face shp-pile">
+    <div className="shp-face shp-bundle">
       <div className="shp-face-copy">
         <h2>{title}</h2>
         <p>
           {count(courses.length, "course")} · {count(courses.reduce((n, c) => n + c.lessonCount, 0), "lesson")}
-          {courses.length > shown.length ? ` · ${courses.length - shown.length} more not pictured` : ""}
+          {courses.length > shown.length ? ` · ${courses.length - shown.length} more not listed` : ""}
         </p>
       </div>
-      <ul className="shp-books">
-        {shown.map((c, i) => (
-          <li key={c.id} data-i={i}>
-            {c.title}
-          </li>
+      <ol>
+        {shown.map((c) => (
+          <li key={c.id}>{c.title}</li>
         ))}
-      </ul>
+      </ol>
     </div>
   );
 }
@@ -147,6 +147,19 @@ function Courses({ shop }: { shop: Shop }) {
   );
 }
 
+/** Who each plan suits. What it includes is in the table below it. */
+const SUITS: Record<PlanId, string> = {
+  basic: "To learn at your own pace",
+  plus: "To test yourself and earn a certificate",
+  premium: "To finish by a date you choose",
+};
+
+/** Where the things in a plan are, for someone who already has it. */
+const OPEN = { exams: "/student/upcoming-exams", certificate: "/student/certificates", practice: "/student/practice", studyplan: "/student/study-plan", ai: "/student/ai-assistant" } as const;
+
+/** One green ribbon runs through all three: a lesson, the certificate, the finish date. */
+const ART: Record<PlanId, string> = { basic: sparkArt, plus: flowArt, premium: eliteArt };
+
 const infoOf = (id: PlanId) => plans.find((p) => p.id === id)!;
 const rank = (id: PlanId | null) => plans.findIndex((p) => p.id === id);
 
@@ -194,9 +207,9 @@ function Features({ shop }: { shop: Shop }) {
 
   const rows: { label: string; cell: (p: (typeof shown)[number]) => React.ReactNode; say: (p: (typeof shown)[number]) => string }[] = [
     { label: "Videos and notes", cell: () => <Check size={17} strokeWidth={2.6} />, say: () => "videos and notes" },
-    ...(["exams", "certificate"] as const).map((f) => {
+    ...(["exams", "certificate", "practice", "studyplan"] as const).map((f) => {
       const gives = (p: (typeof shown)[number]) => (infoOf(p.id).features as readonly string[]).includes(f);
-      const label = f === "exams" ? "Exams" : "Certificate";
+      const label = featureInfo[f].label;
       return {
         label,
         cell: (p: (typeof shown)[number]) => (gives(p) ? <Check size={17} strokeWidth={2.6} /> : <Minus size={15} className="off" />),
@@ -209,9 +222,9 @@ function Features({ shop }: { shop: Shop }) {
 
   return (
     <section className="shp-plans">
-      <div className="shp-table">
+      <div className="shp-table" style={{ "--plans": shown.length } as CSSProperties}>
         <div className="shp-labels" aria-hidden>
-          <span className="shp-gap" />
+          <span />
           <span className="shp-top" />
           {rows.map((r) => (
             <span key={r.label}>{r.label}</span>
@@ -234,11 +247,16 @@ function Features({ shop }: { shop: Shop }) {
                 className={cn(p === plan && "on")}
                 onClick={() => setPicked(p.id)}
               >
-                <PlanCover plan={p.id} />
+                <span className="shp-art">
+                  <img src={ART[p.id]} alt="" width={840} height={538} />
+                </span>
                 <span className="shp-top">
                   <b>{label}</b>
-                  {yours ? <em>Yours</em> : has(p) ? <em>Included</em> : p.offer ? <strong>{inr(price(p))}</strong> : <em>Free</em>}
-                  {!has(p) && was && was > price(p) ? <s>{inr(was)}</s> : null}
+                  <small>{SUITS[p.id]}</small>
+                  <i>
+                    {yours ? <em>Yours</em> : has(p) ? <em>Included</em> : p.offer ? <strong>{inr(price(p))}</strong> : <em>Free</em>}
+                    {!has(p) && was && was > price(p) ? <s>{inr(was)}</s> : null}
+                  </i>
                 </span>
                 {rows.map((r) => (
                   <span key={r.label}>{r.cell(p)}</span>
@@ -250,7 +268,19 @@ function Features({ shop }: { shop: Shop }) {
       </div>
       <div className="shp-foot">
         <p aria-live="polite">{note}</p>
-        {!offer || included || offer.blocked ? null : needsCourse ? (
+        {included ? (
+          <nav className="shp-open" aria-label={`Open what is in ${infoOf(plan.id).label}`}>
+            {plan.id === "basic" ? (
+              <Link href="/student/my-courses">My courses</Link>
+            ) : (
+              infoOf(plan.id).features.map((f) => (
+                <Link key={f} href={OPEN[f]}>
+                  {f === "ai" ? `Ask ${ASSISTANT}` : featureInfo[f].label}
+                </Link>
+              ))
+            )}
+          </nav>
+        ) : !offer || offer.blocked ? null : needsCourse ? (
           <Link href="/student/shop" className="dsh-btn lime">
             See courses <ArrowRight size={16} aria-hidden />
           </Link>
@@ -277,7 +307,7 @@ export default function StudentShop() {
   return (
     <DashboardLayout>
       <div className="dsh res shp">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="shp-title">
               <MobileMenuButton />
@@ -294,15 +324,14 @@ export default function StudentShop() {
             />
             {inCart ? <span aria-hidden>{inCart}</span> : null}
           </div>
+          <nav className="crt-tabs shp-tabs" aria-label="Shop">
+            {TABS.map(([id, label, href]) => (
+              <Link key={id} href={href} className={cn(tab === id && "on")} aria-current={tab === id ? "page" : undefined}>
+                {label}
+              </Link>
+            ))}
+          </nav>
         </header>
-
-        <nav className="crt-tabs shp-tabs" aria-label="Shop">
-          {TABS.map(([id, label, href]) => (
-            <Link key={id} href={href} className={cn(tab === id && "on")} aria-current={tab === id ? "page" : undefined}>
-              {label}
-            </Link>
-          ))}
-        </nav>
 
         {isLoading ? (
           <DashSkeleton tall />

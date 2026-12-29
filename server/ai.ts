@@ -52,7 +52,7 @@ const upload = multer({
 
 // "Who made you?" is answered here, not by the AI, so the name is always right.
 const CREATOR = "Codewithash27";
-const THING = "(?:app|bot|chatbot|chat bot|assistant|ai|lms|platform|website|software|astra|astralis)";
+const THING = "(?:app|bot|chatbot|chat bot|assistant|ai|lms|platform|website|software|astra|astravia|astralis)";
 const WHO_MADE = new RegExp(
   `\\bwho(?:'s| is| has| have)?\\s+(?:made|make|built|build|created|developed|designed|programmed)\\s+(?:you|u|(?:this\\s+)?${THING})\\b(?!\\s+\\w)` +
     `|\\bwho(?:'s| is)\\s+(?:your|ur)\\s+(?:creator|maker|developer|builder|designer)\\b`,

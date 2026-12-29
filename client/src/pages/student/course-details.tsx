@@ -44,7 +44,12 @@ function extractLessonUrl(content: string | null | undefined): string | null {
 
 export default function StudentCourseDetails() {
   const [location] = useLocation();
-  const [activeTab, setActiveTab] = useState("overview");
+  // The study plan links straight to a lesson: ?module=3&lesson=12
+  const [linked] = useState(() => {
+    const query = new URLSearchParams(window.location.search);
+    return { module: Number(query.get("module")) || null, lesson: Number(query.get("lesson")) || null };
+  });
+  const [activeTab, setActiveTab] = useState(linked.lesson ? "content" : "overview");
   const [activeModuleId, setActiveModuleId] = useState<number | null>(null);
   const [activeLessonId, setActiveLessonId] = useState<number | null>(null);
   const [draftTick, setDraftTick] = useState(0);
@@ -147,9 +152,12 @@ export default function StudentCourseDetails() {
   // Set first module as active on initial load
   useEffect(() => {
     if ((modules as any[]).length > 0 && !activeModuleId) {
-      setActiveModuleId((modules as any[]).find((m) => !m.locked)?.id ?? null);
+      const open = (modules as any[]).filter((m) => !m.locked);
+      const wanted = open.find((m) => m.id === linked.module);
+      if (wanted) pendingLessonId.current = linked.lesson;
+      setActiveModuleId((wanted ?? open[0])?.id ?? null);
     }
-  }, [modules, activeModuleId]);
+  }, [modules, activeModuleId, linked]);
   
   // Set first lesson as active when module changes, unless Next/Previous asked for a specific lesson.
   useEffect(() => {
@@ -407,8 +415,8 @@ export default function StudentCourseDetails() {
                   <svg viewBox="0 0 120 120" aria-hidden>
                     <defs>
                       <linearGradient id="cov-grad" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stopColor="#d4ff3f" />
-                        <stop offset="100%" stopColor="#43d9e8" />
+                        <stop offset="0%" stopColor="rgb(var(--c-accent))" />
+                        <stop offset="100%" stopColor="rgb(var(--c-cyan))" />
                       </linearGradient>
                     </defs>
                     <circle cx="60" cy="60" r="50" className="track" />

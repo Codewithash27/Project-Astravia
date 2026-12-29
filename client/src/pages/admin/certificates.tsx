@@ -33,7 +33,7 @@ type AdminData = { institute?: string; issued: Issued[]; ready: Ready[]; enrollm
 
 const KEY = ["/api/admin/certificates"];
 const DIALOG =
-  "max-w-md gap-0 overflow-hidden rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] [&>button.absolute]:hidden";
+  "max-w-md gap-0 overflow-hidden rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden";
 
 function initials(name: string) {
   return name
@@ -145,7 +145,7 @@ export default function AdminCertificates() {
   return (
     <DashboardLayout>
       <div className="dsh res crt">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
@@ -161,16 +161,14 @@ export default function AdminCertificates() {
             onClick={() => setIssueOpen(true)}
             disabled={isLoading}
           />
+          <FactLine
+            items={[
+              [isLoading ? "—" : stats.active, "valid"],
+              ready.length ? [ready.length, "ready to issue"] : null,
+              stats.revoked ? [stats.revoked, "revoked"] : null,
+            ]}
+          />
         </header>
-
-        <FactLine
-          items={[
-            [isLoading ? "—" : stats.active, "valid"],
-            [isLoading ? "—" : ready.length, "ready to issue"],
-            [isLoading ? "—" : stats.revoked, "revoked"],
-            [isLoading ? "—" : stats.students, stats.students === 1 ? "student has one" : "students have one"],
-          ]}
-        />
 
         {isError ? (
           <div className="cmt-alert">
@@ -362,7 +360,7 @@ export default function AdminCertificates() {
                   <DialogTitle className="font-[Fraunces,Georgia,serif] text-[24px] font-medium tracking-[-0.03em]">
                     {viewing.studentName}
                   </DialogTitle>
-                  <DialogDescription className="text-sm text-[#A3A1B8]">
+                  <DialogDescription className="text-sm text-ui-dim">
                     {viewing.courseTitle} · issued {formatDate(viewing.issuedAt)}
                     {viewing.revokedAt ? " · revoked" : ""}
                   </DialogDescription>
@@ -395,14 +393,14 @@ export default function AdminCertificates() {
         <Dialog open={issueOpen} onOpenChange={(o) => !issueMutation.isPending && setIssueOpen(o)}>
           <DialogContent className={DIALOG}>
             <div className="px-6 pb-2 pt-6">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D4FF3F]/15 text-[#D4FF3F]">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-accent/15 text-ui-accent">
                 <Award className="h-6 w-6" aria-hidden />
               </div>
               <DialogHeader className="space-y-2 text-center">
                 <DialogTitle className="text-center font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
                   Issue a certificate
                 </DialogTitle>
-                <DialogDescription className="text-center text-sm text-[#A3A1B8]">
+                <DialogDescription className="text-center text-sm text-ui-dim">
                   For a student enrolled in the course.
                 </DialogDescription>
               </DialogHeader>
@@ -437,7 +435,7 @@ export default function AdminCertificates() {
                   </select>
                 </label>
                 {picked && picked.progress >= 0 && picked.progress < 100 ? (
-                  <div className="flex gap-2 rounded-2xl border border-[#FFB547]/30 bg-[#FFB547]/10 p-3 text-sm text-[#FFB547]">
+                  <div className="flex gap-2 rounded-2xl border border-ui-amber/30 bg-ui-amber/10 p-3 text-sm text-ui-amber">
                     <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                     <p>This student is only {picked.progress}% through the course. Issue early only if you're sure.</p>
                   </div>
@@ -472,18 +470,18 @@ export default function AdminCertificates() {
         <Dialog open={!!toRevoke} onOpenChange={(o) => !o && !revokeMutation.isPending && setToRevoke(null)}>
           <DialogContent className={DIALOG}>
             <div className="px-6 pb-2 pt-6">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF8FA6]/15 text-[#FF8FA6]">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-rose/15 text-ui-rose">
                 <Ban className="h-6 w-6" aria-hidden />
               </div>
               <DialogHeader className="space-y-2 text-center">
                 <DialogTitle className="text-center font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
                   Revoke certificate
                 </DialogTitle>
-                <DialogDescription className="break-words text-center text-sm text-[#A3A1B8]">
+                <DialogDescription className="break-words text-center text-sm text-ui-dim">
                   {toRevoke && `${toRevoke.studentName} · ${toRevoke.courseTitle} · ${toRevoke.code}`}
                 </DialogDescription>
               </DialogHeader>
-              <div className="mt-4 flex gap-2 rounded-2xl border border-[#FFB547]/30 bg-[#FFB547]/10 p-3 text-sm text-[#FFB547]">
+              <div className="mt-4 flex gap-2 rounded-2xl border border-ui-amber/30 bg-ui-amber/10 p-3 text-sm text-ui-amber">
                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 <p>Anyone who scans its QR code will see it's no longer valid. You can restore it later.</p>
               </div>

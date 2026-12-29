@@ -152,7 +152,7 @@ export default function AdminCourseProgress() {
   return (
     <DashboardLayout>
       <div className="dsh res cpg">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div className="bdt-headline">
             <div className="bdt-titlerow">
               <MobileMenuButton />
@@ -192,22 +192,22 @@ export default function AdminCourseProgress() {
               <StatCard label="Completed" value={counts.completed} hint={`Of ${students.length} students`} tone="amber" />
             </div>
 
-            <div className="bdt-bar">
-              <div className="res-tabs" role="group" aria-label="Filter by status">
+            <div className="tbl dsh-card dt-card">
+            <div className="cmt-card-head">
+              <div className="crt-tabs" role="group" aria-label="Filter by status">
                 {pills.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     aria-pressed={status === p.id}
-                    className={cn("res-pill", status === p.id && "on")}
+                    className={cn(status === p.id && "on")}
                     onClick={() => setStatus(p.id)}
                   >
                     {p.label}
-                    <span className="res-count">{p.count}</span>
                   </button>
                 ))}
               </div>
-              <label className="res-search">
+              <label className="res-search crt-search">
                 <Search strokeWidth={2} aria-hidden />
                 <input
                   type="search"
@@ -222,15 +222,18 @@ export default function AdminCourseProgress() {
             {visible.length === 0 ? (
               <div className="rpt-empty">No students match this filter.</div>
             ) : (
-              <article className="dsh-card bat-table">
-                <div className="cpg-row head" role="row">
-                  <span>Student</span>
-                  <span>Progress</span>
-                  <span>Lessons</span>
-                  <span>Enrolled</span>
-                  <span>Status</span>
-                  <span className="r">Open</span>
-                </div>
+              <table className="dt">
+                <thead className="sr-only">
+                  <tr>
+                    <th scope="col">Student</th>
+                    <th scope="col">Progress</th>
+                    <th scope="col">Lessons</th>
+                    <th scope="col">Enrolled</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Open</th>
+                  </tr>
+                </thead>
+                <tbody>
                 {visible.map((s) => {
                   const progress = s.enrollment.progress || 0;
                   const meta = STATUS_META[statusOf(progress)];
@@ -238,8 +241,9 @@ export default function AdminCourseProgress() {
                   const enrolled = s.enrollment.enrolledAt ?? s.enrollment.enrollmentDate;
                   const name = `${s.user.firstName} ${s.user.lastName}`;
                   return (
-                    <div key={s.user.id} className="cpg-row" role="row">
-                      <span className="cpg-who">
+                    <tr key={s.user.id}>
+                      <td>
+                      <Link href={`/admin/students/${s.user.id}`} className="bat-name">
                         <Avatar className="cpg-avatar">
                           {s.user.profilePhoto ? (
                             <AvatarImage src={getProfilePhotoSrc(s.user.profilePhoto) || undefined} alt={name} />
@@ -252,37 +256,44 @@ export default function AdminCourseProgress() {
                           <strong>{name}</strong>
                           <small>{s.user.email}</small>
                         </span>
-                      </span>
-                      <span className="cpg-progress">
+                      </Link>
+                      </td>
+                      <td className="mid prog">
+                        <b>{progress}% done</b>
                         <span className="rpt-track" aria-hidden>
                           <i style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
                         </span>
-                        <b>{progress}%</b>
-                      </span>
-                      <span className="bat-cell cpg-lessons">
-                        <b>{s.completedLessonCount}</b> done
-                      </span>
-                      <span className="bat-cell cpg-date">
-                        {enrolled ? format(new Date(enrolled), "d MMM yyyy") : "—"}
-                      </span>
-                      <span>
+                      </td>
+                      <td className="lo">
+                        <b>{s.completedLessonCount}</b>
+                        <small>{s.completedLessonCount === 1 ? "lesson done" : "lessons done"}</small>
+                      </td>
+                      <td className="lo">
+                        <b>{enrolled ? format(new Date(enrolled), "d MMM yyyy") : "—"}</b>
+                        <small>Enrolled</small>
+                      </td>
+                      <td className="mid">
                         <span className={cn("res-chip", meta.tone)}>
                           <Icon size={12} aria-hidden />
                           {meta.label}
                         </span>
-                      </span>
-                      <span className="bat-actions r">
+                      </td>
+                      <td className="act">
+                        <span>
                         <ActionTooltip label="Student profile" className="course-tip">
-                          <Link href={`/admin/students/${s.user.id}`} className="bat-icon" aria-label={`Open ${name}`}>
+                          <Link href={`/admin/students/${s.user.id}`} className="crt-icon" aria-label={`Open ${name}`}>
                             <ArrowUpRight size={16} aria-hidden />
                           </Link>
                         </ActionTooltip>
-                      </span>
-                    </div>
+                        </span>
+                      </td>
+                    </tr>
                   );
                 })}
-              </article>
+                </tbody>
+              </table>
             )}
+            </div>
           </>
         )}
       </div>

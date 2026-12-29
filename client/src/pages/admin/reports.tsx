@@ -92,28 +92,28 @@ type ReportsPayload = {
 };
 
 const INK = {
-  lime: "#d4ff3f",
-  violet: "#7c6cff",
-  cyan: "#43d9e8",
-  amber: "#ffb547",
-  rose: "#ff8fa6",
-  slate: "#6c6a82",
-  muted: "#a3a1b8",
-  text: "#f3f2fa",
-  grid: "rgba(255,255,255,0.07)",
+  lime: "rgb(var(--c-accent))",
+  violet: "rgb(var(--c-violet))",
+  cyan: "rgb(var(--c-cyan))",
+  amber: "rgb(var(--c-amber))",
+  rose: "rgb(var(--c-rose))",
+  slate: "rgb(var(--c-faint))",
+  muted: "rgb(var(--c-dim))",
+  text: "rgb(var(--c-ink))",
+  grid: "rgb(var(--c-veil) / 0.07)",
 };
 
 const tooltipStyle = {
   contentStyle: {
-    background: "#13131e",
-    border: "1px solid rgba(255,255,255,0.09)",
+    background: "rgb(var(--c-field))",
+    border: "1px solid rgb(var(--c-veil) / 0.09)",
     borderRadius: 14,
-    color: "#f3f2fa",
+    color: "rgb(var(--c-ink))",
     fontSize: 12,
   },
-  itemStyle: { color: "#f3f2fa" },
+  itemStyle: { color: "rgb(var(--c-ink))" },
   labelStyle: { color: INK.muted },
-  cursor: { fill: "rgba(255,255,255,0.04)" },
+  cursor: { fill: "rgb(var(--c-veil) / 0.04)" },
 };
 
 const axisTick = { fontSize: 12, fill: INK.muted };
@@ -419,7 +419,7 @@ export default function AdminReports() {
   return (
     <DashboardLayout>
       <div className="dsh res rpt">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />

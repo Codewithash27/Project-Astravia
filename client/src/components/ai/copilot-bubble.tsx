@@ -124,6 +124,8 @@ function Bubble({ location }: { location: string }) {
           if (open) close();
           else setOpen(true);
         }}
+        // The robot floats over the page, so the wheel would stop here; pass it on.
+        onWheel={(e) => document.querySelector("main")?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 16 : 1) })}
         aria-expanded={open}
         aria-label={open ? `Close ${ASSISTANT}` : `Ask ${ASSISTANT}`}
       >

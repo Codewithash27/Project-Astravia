@@ -45,12 +45,12 @@ function InfoCard({
   value: string;
 }) {
   return (
-    <div className="min-w-0 rounded-[20px] bg-[#13131E] p-4">
-      <div className="mb-3 flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-[#7C6CFF]/15 text-[#7C6CFF]">
+    <div className="min-w-0 rounded-[20px] bg-ui-field p-4">
+      <div className="mb-3 flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-ui-violet/15 text-ui-violet">
         <Icon className="h-5 w-5" aria-hidden />
       </div>
-      <p className="text-[12px] font-extrabold uppercase tracking-[0.12em] text-[#a3a1b8]">{label}</p>
-      <p className="mt-1 break-words text-sm font-bold text-[#F3F2FA]">{value}</p>
+      <p className="text-[12px] font-extrabold uppercase tracking-[0.12em] text-ui-dim">{label}</p>
+      <p className="mt-1 break-words text-sm font-bold text-ui-ink">{value}</p>
     </div>
   );
 }
@@ -67,16 +67,16 @@ export function StudentProfilePanel({
 }: StudentProfilePanelProps) {
   if (emptyList) {
     return (
-      <div className="flex min-h-[480px] items-center justify-center rounded-[34px] border border-white/[0.07] bg-[#0F0F18] p-8">
-        <p className="font-[Fraunces,Georgia,serif] text-4xl text-[#F3F2FA]">No students found</p>
+      <div className="flex min-h-[480px] items-center justify-center rounded-[34px] border border-ui-veil/[0.07] bg-ui-card p-8">
+        <p className="font-[Fraunces,Georgia,serif] text-4xl text-ui-ink">No students found</p>
       </div>
     );
   }
 
   if (!student) {
     return (
-      <div className="flex min-h-[480px] items-center justify-center rounded-[34px] border border-white/[0.07] bg-[#0F0F18] p-8">
-        <p className="text-sm font-semibold text-[#A3A1B8]">Select a student</p>
+      <div className="flex min-h-[480px] items-center justify-center rounded-[34px] border border-ui-veil/[0.07] bg-ui-card p-8">
+        <p className="text-sm font-semibold text-ui-dim">Select a student</p>
       </div>
     );
   }
@@ -91,19 +91,19 @@ export function StudentProfilePanel({
     .join(" · ");
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-[34px] border border-white/[0.07] bg-[#0F0F18]">
+    <article className="min-w-0 overflow-hidden rounded-[34px] border border-ui-veil/[0.07] bg-ui-card">
       <div
-        className="relative h-32 shrink-0 overflow-hidden bg-[#171724]"
+        className="relative h-32 shrink-0 overflow-hidden bg-ui-raised"
         style={{
           backgroundImage:
-            "repeating-radial-gradient(circle at 50% 50%, rgba(124,108,255,0.35) 0 1px, transparent 1px 14px)",
+            "repeating-radial-gradient(circle at 50% 50%, rgb(var(--c-violet) / 0.35) 0 1px, transparent 1px 14px)",
         }}
       >
-        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-[#07070c]/90 px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-wide text-[#F3F2FA]">
+        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-ui-page/90 px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-wide text-ui-ink">
           <span className="h-2 w-2 rounded-full" style={{ background: status.dot }} aria-hidden />
           {status.label}
         </span>
-        <span className="absolute right-4 top-4 rounded-full bg-[#07070c]/90 px-3 py-1.5 text-[12px] font-bold text-[#A3A1B8]">
+        <span className="absolute right-4 top-4 rounded-full bg-ui-page/90 px-3 py-1.5 text-[12px] font-bold text-ui-dim">
           ID {student.id}
         </span>
       </div>
@@ -116,7 +116,7 @@ export function StudentProfilePanel({
             lastName={student.lastName}
             profilePhoto={student.profilePhoto}
             size="lg"
-            className="border-[5px] border-[#0F0F18]"
+            className="border-[5px] border-ui-card"
           />
         </div>
 
@@ -124,14 +124,14 @@ export function StudentProfilePanel({
           <button
             type="button"
             onClick={onAssign}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[#D4FF3F] px-4 text-sm font-extrabold text-[#07070c] hover:bg-[#E4FF7A] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F] sm:w-auto sm:px-5"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-ui-accent px-4 text-sm font-extrabold text-ui-on hover:bg-ui-accent-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent sm:w-auto sm:px-5"
           >
             <BookOpen className="h-4 w-4 shrink-0" aria-hidden />
             Assign course
           </button>
           <Link
             href={`/admin/students/${student.id}`}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-white/[0.09] bg-[#13131E] px-4 text-sm font-extrabold text-[#F3F2FA] hover:bg-[#171724] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F] sm:w-auto sm:px-5"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-ui-veil/[0.09] bg-ui-field px-4 text-sm font-extrabold text-ui-ink hover:bg-ui-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent sm:w-auto sm:px-5"
           >
             <Eye className="h-4 w-4 shrink-0" aria-hidden />
             View details
@@ -140,18 +140,18 @@ export function StudentProfilePanel({
             type="button"
             aria-label="Delete student"
             onClick={onDelete}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FF8FA6]/15 text-[#FF8FA6] hover:bg-[#FF8FA6]/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F]"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ui-rose/15 text-ui-rose hover:bg-ui-rose/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent"
           >
             <Trash2 className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="min-w-0 border-b border-white/[0.06] pb-6">
-          <h2 className="break-words font-[Fraunces,Georgia,serif] text-[clamp(28px,4vw,40px)] font-medium leading-[1.1] tracking-[-0.03em] text-[#F3F2FA]">
+        <div className="min-w-0 border-b border-ui-veil/[0.06] pb-6">
+          <h2 className="break-words font-[Fraunces,Georgia,serif] text-[clamp(28px,4vw,40px)] font-medium leading-[1.1] tracking-[-0.03em] text-ui-ink">
             {student.firstName}{" "}
             {student.lastName}
           </h2>
-          {sub ? <p className="mt-2 break-words text-sm font-semibold text-[#A3A1B8]">{sub}</p> : null}
+          {sub ? <p className="mt-2 break-words text-sm font-semibold text-ui-dim">{sub}</p> : null}
         </div>
 
         <div className="mt-6 grid min-w-0 gap-3 sm:grid-cols-2">
@@ -162,10 +162,10 @@ export function StudentProfilePanel({
         </div>
 
         <div className="mt-8 min-w-0">
-          <h3 className="font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.02em] text-[#F3F2FA]">
+          <h3 className="font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.02em] text-ui-ink">
             Enrolled courses
           </h3>
-          <p className="mt-1 text-sm font-semibold text-[#A3A1B8]">
+          <p className="mt-1 text-sm font-semibold text-ui-dim">
             {enrollments.length} course{enrollments.length === 1 ? "" : "s"}
             {batchCount > 0 ? ` · ${batchCount} via batch` : ""}
           </p>
@@ -173,15 +173,15 @@ export function StudentProfilePanel({
           <div className="mt-4 space-y-2">
             {isLoadingEnrollments ? (
               [0, 1, 2].map((i) => (
-                <div key={i} className="h-[72px] animate-pulse rounded-2xl bg-[#13131E]" />
+                <div key={i} className="h-[72px] animate-pulse rounded-2xl bg-ui-field" />
               ))
             ) : enrollments.length === 0 ? (
-              <div className="rounded-[20px] border border-dashed border-white/10 bg-[#13131E] px-4 py-10 text-center">
-                <p className="text-sm font-bold text-[#A3A1B8]">No courses yet</p>
+              <div className="rounded-[20px] border border-dashed border-ui-veil/10 bg-ui-field px-4 py-10 text-center">
+                <p className="text-sm font-bold text-ui-dim">No courses yet</p>
                 <button
                   type="button"
                   onClick={onAssign}
-                  className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-[#D4FF3F] px-5 text-sm font-extrabold text-[#07070c] hover:bg-[#E4FF7A]"
+                  className="mt-4 inline-flex min-h-[44px] items-center rounded-full bg-ui-accent px-5 text-sm font-extrabold text-ui-on hover:bg-ui-accent-hover"
                 >
                   Assign course
                 </button>
@@ -201,28 +201,28 @@ export function StudentProfilePanel({
                 return (
                   <div
                     key={`${courseId}-${row.progress}`}
-                    className="flex min-w-0 items-center gap-3 rounded-2xl border border-white/[0.06] bg-[#13131E] p-3"
+                    className="flex min-w-0 items-center gap-3 rounded-2xl border border-ui-veil/[0.06] bg-ui-field p-3"
                   >
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#7C6CFF]/15 text-[#7C6CFF]">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ui-violet/15 text-ui-violet">
                       <BookOpen className="h-5 w-5" aria-hidden />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-[#F3F2FA]">{title}</p>
+                      <p className="truncate text-sm font-bold text-ui-ink">{title}</p>
                       {subParts ? (
-                        <p className="truncate text-xs font-semibold capitalize text-[#a3a1b8]">{subParts}</p>
+                        <p className="truncate text-xs font-semibold capitalize text-ui-dim">{subParts}</p>
                       ) : null}
                       <div className="mt-2 flex items-center gap-2">
-                        <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/10">
+                        <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ui-veil/10">
                           <div
-                            className={cn("h-full rounded-full", progress >= 100 ? "bg-[#3DDC97]" : "bg-[#D4FF3F]")}
+                            className={cn("h-full rounded-full", progress >= 100 ? "bg-ui-green" : "bg-ui-accent")}
                             style={{ width: `${progress}%` }}
                           />
                         </div>
-                        <span className="shrink-0 text-[12px] font-extrabold text-[#A3A1B8]">{progress}%</span>
+                        <span className="shrink-0 text-[12px] font-extrabold text-ui-dim">{progress}%</span>
                       </div>
                     </div>
                     {viaBatch ? (
-                      <span className="shrink-0 rounded-full bg-[#ffb547]/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-[#ffb547]">
+                      <span className="shrink-0 rounded-full bg-ui-amber/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-ui-amber">
                         Via batch
                       </span>
                     ) : null}

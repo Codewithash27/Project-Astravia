@@ -42,6 +42,28 @@ export default {
         "card-soft": "0 10px 30px rgba(0, 0, 0, 0.03)",
       },
       colors: {
+        // The app palette, see --c-* in index.css
+        ui: {
+          "page": "rgb(var(--c-page) / <alpha-value>)",
+          "side": "rgb(var(--c-side) / <alpha-value>)",
+          "card": "rgb(var(--c-card) / <alpha-value>)",
+          "field": "rgb(var(--c-field) / <alpha-value>)",
+          "raised": "rgb(var(--c-raised) / <alpha-value>)",
+          "ink": "rgb(var(--c-ink) / <alpha-value>)",
+          "dim": "rgb(var(--c-dim) / <alpha-value>)",
+          "faint": "rgb(var(--c-faint) / <alpha-value>)",
+          "veil": "rgb(var(--c-veil) / <alpha-value>)",
+          "shade": "rgb(var(--c-shade) / <alpha-value>)",
+          "accent": "rgb(var(--c-accent) / <alpha-value>)",
+          "accent-hover": "rgb(var(--c-accent-hover) / <alpha-value>)",
+          "on": "rgb(var(--c-on) / <alpha-value>)",
+          "violet": "rgb(var(--c-violet) / <alpha-value>)",
+          "violet-ink": "rgb(var(--c-violet-ink) / <alpha-value>)",
+          "cyan": "rgb(var(--c-cyan) / <alpha-value>)",
+          "amber": "rgb(var(--c-amber) / <alpha-value>)",
+          "rose": "rgb(var(--c-rose) / <alpha-value>)",
+          "green": "rgb(var(--c-green) / <alpha-value>)",
+        },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         card: {

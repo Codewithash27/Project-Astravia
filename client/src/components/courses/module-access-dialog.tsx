@@ -67,13 +67,13 @@ export function ModuleAccessDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !saving && onOpenChange(v)}>
-      <DialogContent className="max-h-[92dvh] max-w-lg gap-0 overflow-y-auto rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)]">
+      <DialogContent className="max-h-[92dvh] max-w-lg gap-0 overflow-y-auto rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)]">
         <div className="px-6 pb-2 pt-6">
           <DialogHeader className="space-y-1 text-left">
             <DialogTitle className="pr-8 font-[Fraunces,Georgia,serif] text-[24px] font-medium tracking-[-0.03em]">
               Module access
             </DialogTitle>
-            <DialogDescription className="text-sm text-[#A3A1B8]">
+            <DialogDescription className="text-sm text-ui-dim">
               {courseTitle} · {target}
             </DialogDescription>
           </DialogHeader>

@@ -247,7 +247,7 @@ export default function BatchDetailsPage() {
   return (
     <DashboardLayout>
       <div className="dsh res bdt">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div className="bdt-headline">
             <div className="bdt-titlerow">
               <MobileMenuButton />
@@ -279,22 +279,21 @@ export default function BatchDetailsPage() {
             icon={<UserPlus strokeWidth={2.4} aria-hidden />}
             onClick={() => setOpenEnrollDialog(true)}
           />
+          <FactLine
+            items={[
+              [batch.maxStudents ? `${enrolledStudents.length} of ${batch.maxStudents}` : enrolledStudents.length, "students"],
+              [batchCourses.length, batchCourses.length === 1 ? "course" : "courses"],
+              sinceStart >= 0
+                ? [`Day ${sinceStart + 1}`, `since ${format(start, "d MMM yyyy")}`]
+                : [`${Math.abs(sinceStart)} days`, `until it starts on ${format(start, "d MMM yyyy")}`],
+              end && daysLeft !== null
+                ? daysLeft >= 0
+                  ? [`${daysLeft} days`, `left, ends ${format(end, "d MMM yyyy")}`]
+                  : ["Ended", format(end, "d MMM yyyy")]
+                : null,
+            ]}
+          />
         </header>
-
-        <FactLine
-          items={[
-            [batch.maxStudents ? `${enrolledStudents.length} of ${batch.maxStudents}` : enrolledStudents.length, "students"],
-            [batchCourses.length, batchCourses.length === 1 ? "course" : "courses"],
-            sinceStart >= 0
-              ? [`Day ${sinceStart + 1}`, `since ${format(start, "d MMM yyyy")}`]
-              : [`${Math.abs(sinceStart)} days`, `until it starts on ${format(start, "d MMM yyyy")}`],
-            end && daysLeft !== null
-              ? daysLeft >= 0
-                ? [`${daysLeft} days`, `left, ends ${format(end, "d MMM yyyy")}`]
-                : ["Ended", format(end, "d MMM yyyy")]
-              : null,
-          ]}
-        />
 
         <div className="bdt-grid one">
           <article className="dsh-card">
@@ -349,30 +348,30 @@ export default function BatchDetailsPage() {
 
         </div>
 
-        <div className="bdt-bar">
-          <div className="res-tabs" role="tablist" aria-label="Batch sections">
+        <div className="tbl dsh-card dt-card">
+        <div className="cmt-card-head">
+          <div className="crt-tabs" role="tablist" aria-label="Batch sections">
             <button
               type="button"
               role="tab"
               aria-selected={tab === "students"}
-              className={cn("res-pill", tab === "students" && "on")}
+              className={cn(tab === "students" && "on")}
               onClick={() => setTab("students")}
             >
               Enrolled students
-              <span className="res-count">{enrolledStudents.length}</span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={tab === "performance"}
-              className={cn("res-pill", tab === "performance" && "on")}
+              className={cn(tab === "performance" && "on")}
               onClick={() => setTab("performance")}
             >
               Performance
             </button>
           </div>
           {tab === "students" && enrolledStudents.length > 0 ? (
-            <label className="res-search">
+            <label className="res-search crt-search">
               <Search strokeWidth={2} aria-hidden />
               <input
                 type="search"
@@ -405,41 +404,46 @@ export default function BatchDetailsPage() {
               <p className="lib-state-sub">No enrolled student matches "{studentSearch}".</p>
             </div>
           ) : (
-            <article className="dsh-card bat-table">
-              <div className="bdt-row head" role="row">
-                <span>Student</span>
-                <span>Email</span>
-                <span>Enrolled on</span>
-                <span>Status</span>
-                <span className="r">Remove</span>
-              </div>
-              {visibleStudents.map((student, index) => {
+            <table className="dt">
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Student</th>
+                  <th scope="col">Enrolled on</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Remove</th>
+                </tr>
+              </thead>
+              <tbody>
+              {visibleStudents.map((student) => {
                 const enrollment = enrollments.find((e) => e.userId === student.id);
                 const name = `${student.firstName} ${student.lastName}`;
                 const initials = `${student.firstName?.[0] ?? ""}${student.lastName?.[0] ?? ""}`.toUpperCase();
                 return (
-                  <div key={student.id} className="bdt-row" role="row">
+                  <tr key={student.id}>
+                    <td>
                     <Link href={`/admin/students/${student.id}`} className="bat-name">
-                      <span className={cn("bat-avatar", `t${index % 4}`)}>{initials || "S"}</span>
+                      <span className="bat-avatar">{initials || "S"}</span>
                       <span>
                         <strong>{name}</strong>
-                        <small>@{student.username}</small>
+                        <small>{student.email}</small>
                       </span>
                     </Link>
-                    <span className="bat-cell bdt-mail">{student.email}</span>
-                    <span className="bat-cell bdt-date">
-                      {enrollment?.enrolledAt ? format(new Date(enrollment.enrolledAt), "d MMM yyyy") : "Unknown"}
-                    </span>
-                    <span>
+                    </td>
+                    <td className="mid">
+                      <b>{enrollment?.enrolledAt ? format(new Date(enrollment.enrolledAt), "d MMM yyyy") : "Unknown"}</b>
+                      <small>Enrolled</small>
+                    </td>
+                    <td className="mid">
                       <span className={cn("res-chip", enrollment?.status === "active" ? "lime" : "muted")}>
                         {enrollment?.status || "Unknown"}
                       </span>
-                    </span>
-                    <span className="bat-actions r">
+                    </td>
+                    <td className="act">
+                      <span>
                       <ActionTooltip label="Remove from batch" className="course-tip">
                         <button
                           type="button"
-                          className="bat-icon danger"
+                          className="crt-icon danger"
                           aria-label={`Remove ${name} from batch`}
                           disabled={!enrollment || removeStudentMutation.isPending}
                           onClick={() => enrollment && setToRemove({ enrollmentId: enrollment.id, name })}
@@ -447,15 +451,18 @@ export default function BatchDetailsPage() {
                           <UserMinus size={16} aria-hidden />
                         </button>
                       </ActionTooltip>
-                    </span>
-                  </div>
+                      </span>
+                    </td>
+                  </tr>
                 );
               })}
-            </article>
+              </tbody>
+            </table>
           )
         ) : (
           <BatchPerformance batchId={batchId} />
         )}
+        </div>
 
         <EnrollStudentsDialog
           open={openEnrollDialog}
@@ -489,20 +496,20 @@ export default function BatchDetailsPage() {
         />
 
         <Dialog open={!!toRemove} onOpenChange={(open) => !open && setToRemove(null)}>
-          <DialogContent className="max-w-md gap-0 overflow-hidden rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] [&>button.absolute]:hidden">
+          <DialogContent className="max-w-md gap-0 overflow-hidden rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden">
             <div className="px-6 pb-2 pt-6">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF8FA6]/15 text-[#FF8FA6]">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-rose/15 text-ui-rose">
                 <UserMinus className="h-6 w-6" aria-hidden />
               </div>
               <DialogHeader className="space-y-2 text-center">
                 <DialogTitle className="text-center font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
                   Remove student
                 </DialogTitle>
-                <DialogDescription className="text-center text-sm text-[#A3A1B8]">
+                <DialogDescription className="text-center text-sm text-ui-dim">
                   {toRemove && `Remove ${toRemove.name} from ${batch.name}?`}
                 </DialogDescription>
               </DialogHeader>
-              <div className="mt-4 flex gap-2 rounded-2xl border border-[#FFB547]/30 bg-[#FFB547]/10 p-3 text-sm text-[#FFB547]">
+              <div className="mt-4 flex gap-2 rounded-2xl border border-ui-amber/30 bg-ui-amber/10 p-3 text-sm text-ui-amber">
                 <BookOpen className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 <p>The student loses courses they got only from this batch. Courses they paid for or you assigned directly stay.</p>
               </div>

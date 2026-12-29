@@ -5,7 +5,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { AssignCoursesDialog } from "@/components/students/assign-courses-dialog";
-import { StudentCard, StudentCardSkeleton } from "@/components/students/student-card";
+import { CourseCell } from "@/components/ui/course-cell";
+import { FactLine } from "@/components/dashboard/fact-line";
+import { TablePager } from "@/components/ui/table-pager";
+import { DashSkeleton } from "@/components/dashboard/DashboardShell";
+import { getProfilePhotoSrc } from "@/lib/profile-photo";
+import { Link } from "wouter";
 import { Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -17,8 +22,7 @@ import {
   UserPlus,
   AlertTriangle,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
+  BookOpen,
 } from "lucide-react";
 import {
   Dialog,
@@ -61,16 +65,16 @@ import {
 import { cn } from "@/lib/utils";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 
-function pageWindow(page: number, pageCount: number) {
-  if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1);
-  const start = Math.max(1, Math.min(page - 2, pageCount - 4));
-  return Array.from({ length: 5 }, (_, index) => start + index);
-}
+type ProgressTab = "all" | "learning" | "completed" | "none";
 
-const STUDENTS_PAGE_SIZE = 8;
+const STUDENT_TABS: { id: ProgressTab; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "learning", label: "Learning" },
+  { id: "completed", label: "Completed" },
+  { id: "none", label: "Not enrolled" },
+];
 
-const pagerButton =
-  "grid h-10 w-10 place-items-center rounded-full border border-white/15 text-sm font-extrabold text-[#A3A1B8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F] disabled:opacity-40";
+const STUDENTS_PAGE_SIZE = 10;
 
 const studentFormDefaults: CreateStudentFormValues = {
   firstName: "",
@@ -88,6 +92,7 @@ const studentFormDefaults: CreateStudentFormValues = {
 
 export default function AdminStudents() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [progressTab, setProgressTab] = useState<ProgressTab>("all");
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
   const [initialEnrolledIds, setInitialEnrolledIds] = useState<number[]>([]);
@@ -117,12 +122,12 @@ export default function AdminStudents() {
   const courseIdsKey = courses.map((c) => c.id).join(",");
 
   const { data: enrollmentStatsByUser = {}, isSuccess: enrollmentStatsReady } = useQuery<
-    Record<number, { courseCount: number; avgProgress: number }>
+    Record<number, { courseIds: number[]; avgProgress: number }>
   >({
-    queryKey: ["/api/enrollments/student-stats", courseIdsKey],
+    queryKey: ["/api/enrollments/student-courses", courseIdsKey],
     enabled: courses.length > 0,
     queryFn: async () => {
-      const acc: Record<number, { count: number; progresses: number[] }> = {};
+      const acc: Record<number, { courseIds: number[]; progresses: number[] }> = {};
       await Promise.all(
         courses.map(async (course) => {
           try {
@@ -132,8 +137,8 @@ export default function AdminStudents() {
             for (const row of list) {
               const userId = Number(row.userId);
               if (!Number.isFinite(userId)) continue;
-              if (!acc[userId]) acc[userId] = { count: 0, progresses: [] };
-              acc[userId].count += 1;
+              if (!acc[userId]) acc[userId] = { courseIds: [], progresses: [] };
+              acc[userId].courseIds.push(course.id);
               const p = Number(row.progress);
               if (Number.isFinite(p)) acc[userId].progresses.push(p);
             }
@@ -146,7 +151,7 @@ export default function AdminStudents() {
         Object.entries(acc).map(([id, v]) => [
           Number(id),
           {
-            courseCount: v.count,
+            courseIds: v.courseIds,
             avgProgress: v.progresses.length
               ? Math.round(v.progresses.reduce((s, n) => s + n, 0) / v.progresses.length)
               : 0,
@@ -247,7 +252,7 @@ export default function AdminStudents() {
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/user"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/counts"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/enrollments/student-stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/enrollments/student-courses"] });
     },
     onError: (error: any) => {
       toast({
@@ -377,8 +382,16 @@ export default function AdminStudents() {
     .filter((user) => user.role === "student")
     .sort((a, b) => b.id - a.id);
   
+  const tabOf = (id: number): ProgressTab => {
+    const stats = enrollmentStatsByUser[id];
+    if (!stats) return "none";
+    return stats.avgProgress >= 100 ? "completed" : "learning";
+  };
+  const countIn = (tab: ProgressTab) => students.filter((student: any) => tabOf(student.id) === tab).length;
+
   const filteredStudents = students.filter((student: any) => {
     const q = searchTerm.toLowerCase();
+    if (progressTab !== "all" && tabOf(student.id) !== progressTab) return false;
     return (
       student.firstName.toLowerCase().includes(q) ||
       student.lastName.toLowerCase().includes(q) ||
@@ -402,7 +415,7 @@ export default function AdminStudents() {
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm, setPage]);
+  }, [searchTerm, progressTab, setPage]);
 
   const studentLabel = selectedStudent
     ? `${selectedStudent.firstName} ${selectedStudent.lastName}`
@@ -411,119 +424,149 @@ export default function AdminStudents() {
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <header className="res-head">
+        <header className="res-head page-band">
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
               <span className="k">People / Students</span>
             </div>
-            <h1 className="res-title">
-              Meet your students
-            </h1>
+            <h1 className="res-title">Students</h1>
           </div>
           <div className="uex-tools">
-            <span className="stu-count">
-              {students.length} student{students.length === 1 ? "" : "s"}
-            </span>
-            <label className="res-search">
-              <Search strokeWidth={2} aria-hidden />
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search name, username, email..."
-                aria-label="Search students"
-              />
-            </label>
             <HeaderIconButton
               label="Add student"
               icon={<Plus strokeWidth={2.4} aria-hidden />}
               onClick={openAddDialog}
             />
           </div>
+          <FactLine
+            items={[
+              [isLoading ? "—" : students.filter((student: any) => (student.status || "active") === "active").length, "active"],
+              [enrollmentStatsReady ? countIn("learning") : "—", "learning now"],
+              [enrollmentStatsReady ? countIn("completed") : "—", "finished their courses"],
+            ]}
+          />
         </header>
 
-        {isLoading ? (
-          <div className="grid grid-cols-1 gap-[18px] min-[520px]:grid-cols-2 min-[980px]:grid-cols-3 min-[1280px]:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <StudentCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : filteredStudents.length === 0 ? (
-          <div className="rounded-[26px] border border-white/[0.07] bg-[#0F0F18] px-6 py-16 text-center">
-            <p className="font-[Fraunces,Georgia,serif] text-3xl text-[#F3F2FA]">No students found</p>
-            <p className="mt-2 text-sm font-semibold text-[#A3A1B8]">
-              Try another search or filter, or add a new student.
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 gap-[18px] min-[520px]:grid-cols-2 min-[980px]:grid-cols-3 min-[1280px]:grid-cols-4">
-              {pageItems.map((student: any, index: number) => {
-                const stats = enrollmentStatsByUser[student.id];
-                return (
-                  <StudentCard
-                    key={student.id}
-                    student={student}
-                    cardIndex={index}
-                    selected={selectedStudentId === student.id}
-                    onSelect={() => setSelectedStudentId(student.id)}
-                    onAssign={() => openAssignDialog(student)}
-                    onDelete={() => openDeleteDialog(student)}
-                    profileHref={`/admin/students/${student.id}`}
-                    courseCount={stats?.courseCount ?? 0}
-                    avgProgress={stats?.avgProgress ?? 0}
-                    showEnrollmentFooter={enrollmentStatsReady && courses.length > 0}
-                  />
-                );
-              })}
+        <section className="dsh-card dt-card">
+          <div className="cmt-card-head">
+            <div className="crt-tabs" role="group" aria-label="Filter students by progress">
+              {STUDENT_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={progressTab === tab.id}
+                  className={cn(progressTab === tab.id && "on")}
+                  onClick={() => setProgressTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-
-            {pageCount > 1 ? (
-              <nav className="mt-8 flex items-center justify-center gap-2" aria-label="Student pages">
-                <ActionTooltip label="Previous page" side="top" className="course-tip">
-                  <button
-                    type="button"
-                    aria-label="Previous page"
-                    onClick={() => setPage(page - 1)}
-                    disabled={page <= 1}
-                    className={pagerButton}
-                  >
-                    <ChevronLeft className="h-4 w-4" aria-hidden />
-                  </button>
-                </ActionTooltip>
-                {pageWindow(page, pageCount).map((number) => (
-                  <ActionTooltip key={number} label={`Page ${number}`} side="top" className="course-tip">
-                    <button
-                      type="button"
-                      aria-label={`Page ${number}`}
-                      aria-current={number === page ? "page" : undefined}
-                      onClick={() => setPage(number)}
-                      className={
-                        number === page
-                          ? "grid h-10 w-10 place-items-center rounded-full bg-[#D4FF3F] text-sm font-extrabold text-[#07070c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4FF3F]"
-                          : pagerButton
-                      }
-                    >
-                      {number}
-                    </button>
-                  </ActionTooltip>
-                ))}
-                <ActionTooltip label="Next page" side="top" className="course-tip">
-                  <button
-                    type="button"
-                    aria-label="Next page"
-                    onClick={() => setPage(page + 1)}
-                    disabled={page >= pageCount}
-                    className={pagerButton}
-                  >
-                    <ChevronRight className="h-4 w-4" aria-hidden />
-                  </button>
-                </ActionTooltip>
-              </nav>
-            ) : null}
-          </>
-        )}
+            <label className="res-search crt-search">
+              <Search strokeWidth={2} aria-hidden />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search students..."
+                aria-label="Search students"
+              />
+            </label>
+          </div>
+          {isLoading ? (
+            <div className="res-list">
+              <DashSkeleton />
+              <DashSkeleton />
+            </div>
+          ) : filteredStudents.length === 0 ? (
+            <div className="lib-state">
+              <h2>No students found</h2>
+              <p className="lib-state-sub">
+                {searchTerm || progressTab !== "all" ? "No students match your search or filter." : "Add your first student to get started."}
+              </p>
+            </div>
+          ) : (
+            <table className="dt">
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Student</th>
+                  <th scope="col" className="lo">Courses</th>
+                  <th scope="col" className="mid">Progress</th>
+                  <th scope="col" className="mid">Status</th>
+                  <th scope="col" className="act"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageItems.map((student: any) => {
+                  const stats = enrollmentStatsByUser[student.id];
+                  const fullName = `${student.firstName} ${student.lastName}`.trim();
+                  const photo = getProfilePhotoSrc(student.profilePhoto);
+                  const progress = Math.min(100, Math.max(0, Math.round(stats?.avgProgress ?? 0)));
+                  const status = student.status || "active";
+                  return (
+                    <tr key={student.id}>
+                      <td>
+                        <Link href={`/admin/students/${student.id}`} className="bat-name">
+                          <span className="bat-avatar">
+                            {photo ? <img src={photo} alt="" /> : `${student.firstName?.[0] ?? ""}${student.lastName?.[0] ?? ""}`.toUpperCase()}
+                          </span>
+                          <span>
+                            <strong>{fullName}</strong>
+                            <small>
+                              <span className="dt-mail">{student.email}</span>
+                              {stats ? <span className="dt-sm">{progress}% done</span> : null}
+                            </small>
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="lo">
+                        {enrollmentStatsReady ? (
+                          <CourseCell courses={courses.filter((course) => stats?.courseIds.includes(course.id))} />
+                        ) : null}
+                      </td>
+                      <td className="mid prog">
+                        {stats ? (
+                          <>
+                            <b>{progress}% done</b>
+                            <span className="rpt-track"><i style={{ width: `${progress}%` }} /></span>
+                          </>
+                        ) : (
+                          <b className="dim">–</b>
+                        )}
+                      </td>
+                      <td className="mid">
+                        <span className={cn("res-chip", status === "active" ? "lime" : status === "pending" ? "amber" : "muted")}>{status}</span>
+                      </td>
+                      <td className="act">
+                        <span>
+                          <ActionTooltip label="View profile" className="course-tip">
+                            <Link href={`/admin/students/${student.id}`} className="crt-icon" aria-label={`View profile for ${fullName}`}>
+                              <Eye size={16} aria-hidden />
+                            </Link>
+                          </ActionTooltip>
+                          <ActionTooltip label="Assign course" className="course-tip">
+                            <button type="button" className="crt-icon" aria-label={`Assign course to ${fullName}`} onClick={() => openAssignDialog(student)}>
+                              <BookOpen size={16} aria-hidden />
+                            </button>
+                          </ActionTooltip>
+                          <ActionTooltip label="Delete student" className="course-tip">
+                            <button type="button" className="crt-icon danger" aria-label={`Delete ${fullName}`} onClick={() => openDeleteDialog(student)}>
+                              <Trash2 size={16} aria-hidden />
+                            </button>
+                          </ActionTooltip>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          {!isLoading ? (
+            <TablePager page={page} pageCount={pageCount} pageSize={STUDENTS_PAGE_SIZE} total={total} noun={total === 1 ? "student" : "students"} onPage={setPage} />
+          ) : null}
+        </section>
 
         {/* TODO: <StudentProfileDrawer open={!!selectedStudentId} student={selectedStudent} /> */}
       </div>
@@ -672,7 +715,7 @@ export default function AdminStudents() {
                     <FormItem className="sm:col-span-2">
                       <FormLabel className={createFormLabelGlassClass}>Date of Birth *</FormLabel>
                       <FormControl>
-                        <Input type="date" className={cn(createFormControlGlassClass, "[color-scheme:dark]")} {...field} />
+                        <Input type="date" className={cn(createFormControlGlassClass, "[color-scheme:var(--scheme)]")} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -813,7 +856,7 @@ export default function AdminStudents() {
                           />
                           <button
                             type="button"
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A3A1B8] hover:text-[#F3F2FA]"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-ui-dim hover:text-ui-ink"
                             onClick={() => setShowPassword((prev) => !prev)}
                             aria-label={showPassword ? "Hide password" : "Show password"}
                           >
@@ -851,38 +894,38 @@ export default function AdminStudents() {
       />
 
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-[28px] border border-white/[0.09] bg-[#0f0f18] p-0 font-[Manrope,system-ui,sans-serif] text-[#F3F2FA] shadow-[0_28px_80px_rgba(0,0,0,0.55)] [&>button.absolute]:hidden">
+        <DialogContent className="max-w-md gap-0 overflow-hidden rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden">
           <div className="px-6 pb-2 pt-6">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FF8FA6]/15 text-[#FF8FA6]">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-rose/15 text-ui-rose">
               <Trash2 className="h-6 w-6" aria-hidden />
             </div>
             <DialogHeader className="space-y-2 text-center">
               <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
                 Delete student
               </DialogTitle>
-              <DialogDescription className="text-sm text-[#A3A1B8]">
+              <DialogDescription className="text-sm text-ui-dim">
                 {selectedStudent
                   ? `Remove ${selectedStudent.firstName} ${selectedStudent.lastName}? This cannot be undone.`
                   : "Remove this student? This cannot be undone."}
               </DialogDescription>
             </DialogHeader>
           </div>
-          <div className="mx-6 mb-4 rounded-[20px] border border-[#ffb547]/25 bg-[#ffb547]/10 p-4">
+          <div className="mx-6 mb-4 rounded-[20px] border border-ui-amber/25 bg-ui-amber/10 p-4">
             <div className="flex gap-3">
-              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#ffb547]" aria-hidden />
-              <ul className="list-inside list-disc space-y-1 text-sm font-semibold text-[#ffb547]">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-ui-amber" aria-hidden />
+              <ul className="list-inside list-disc space-y-1 text-sm font-semibold text-ui-amber">
                 <li>Student profile and data</li>
                 <li>All course enrollments</li>
                 <li>Progress and exam results</li>
               </ul>
             </div>
           </div>
-          <div className="flex gap-2 border-t border-white/[0.09] bg-[#07070c] px-6 py-4">
+          <div className="flex gap-2 border-t border-ui-veil/[0.09] bg-ui-page px-6 py-4">
             <button
               type="button"
               onClick={() => setIsDeleteDialogOpen(false)}
               disabled={deleteStudentMutation.isPending}
-              className="min-h-[44px] flex-1 rounded-full border border-white/[0.09] bg-[#0F0F18] text-sm font-extrabold text-[#F3F2FA] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4FF3F]"
+              className="min-h-[44px] flex-1 rounded-full border border-ui-veil/[0.09] bg-ui-card text-sm font-extrabold text-ui-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-accent"
             >
               Cancel
             </button>
@@ -890,7 +933,7 @@ export default function AdminStudents() {
               type="button"
               onClick={handleDeleteStudent}
               disabled={deleteStudentMutation.isPending}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#FF8FA6] text-sm font-extrabold text-[#07070c] hover:bg-[#FF8FA6]/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4FF3F] disabled:opacity-50"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-ui-rose text-sm font-extrabold text-ui-on hover:bg-ui-rose/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ui-accent disabled:opacity-50"
             >
               {deleteStudentMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
