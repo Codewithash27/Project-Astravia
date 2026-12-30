@@ -3,26 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useShop } from "@/hooks/use-shop";
 import { Link, useLocation } from "wouter";
 import { BrandWordmark, BrandGlyph } from "@/components/brand/BrandMark";
-import {
-  BarChart3,
-  Bell,
-  LogOut,
-  Bot,
-  ChevronDown,
-  ChevronRight,
-  ChevronsUpDown,
-  GraduationCap,
-  KeyRound,
-  LayoutDashboard,
-  Megaphone,
-  MessagesSquare,
-  Moon,
-  ShoppingBag,
-  Sun,
-  UserRound,
-  Users,
-  X,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsUpDown, KeyRound, LogOut, UserRound, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useColorTheme } from "@/lib/color-theme";
 import { useUnread } from "@/hooks/use-unread";
@@ -38,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { getProfilePhotoSrc } from "@/lib/profile-photo";
 import { PlanEmblem } from "@/components/plans/plan-emblem";
 import { plans } from "@shared/plans";
+import { ASSISTANT } from "@shared/brand";
+import { NavIcon } from "@/components/layout/nav-icons";
 import {
   Tooltip,
   TooltipContent,
@@ -122,6 +105,8 @@ function openSections(items: NavItemData[], location: string) {
       open[item.id] = true;
     }
   });
+  // The student's home page is a starting point, so the way to their courses is already open there
+  if (pathMatches(location, "/student/dashboard")) open.learning = true;
   return open;
 }
 
@@ -135,17 +120,13 @@ function CountBadge({ count, text }: { count: number; text: string }) {
   );
 }
 
-function RailIcon({ children }: { children: ReactNode }) {
-  return <span className="rail-icon">{children}</span>;
-}
-
 /** Says what a click switches to, like the other rows say where they lead. */
 function ThemeRow({ collapsed }: { collapsed: boolean }) {
   const { theme, toggle } = useColorTheme();
   const label = theme === "dark" ? "Light theme" : "Dark theme";
   const button = (
     <button type="button" className="ni" onClick={toggle} aria-label={collapsed ? label : undefined}>
-      <RailIcon>{theme === "dark" ? <Sun aria-hidden /> : <Moon aria-hidden />}</RailIcon>
+      <NavIcon name={theme === "dark" ? "sun" : "moon"} />
       {!collapsed && <span className="ni-label">{label}</span>}
     </button>
   );
@@ -288,20 +269,12 @@ export default function Sidebar({
           id: "dashboard",
           label: "Dashboard",
           href: "/admin/dashboard",
-          icon: (
-            <RailIcon>
-              <LayoutDashboard strokeWidth={2} />
-            </RailIcon>
-          ),
+          icon: <NavIcon name="home" />,
         },
         {
           id: "academics",
           label: "Academics",
-          icon: (
-            <RailIcon>
-              <GraduationCap strokeWidth={2} />
-            </RailIcon>
-          ),
+          icon: <NavIcon name="learn" />,
           children: [
             { id: "courses", label: "Courses", href: "/admin/courses" },
             { id: "exams", label: "Exams", href: "/admin/exams" },
@@ -313,11 +286,7 @@ export default function Sidebar({
         {
           id: "students",
           label: "Students",
-          icon: (
-            <RailIcon>
-              <Users strokeWidth={2} />
-            </RailIcon>
-          ),
+          icon: <NavIcon name="people" />,
           children: [
             { id: "students-list", label: "All Students", href: "/admin/students" },
             { id: "batches", label: "Batches", href: "/admin/batches" },
@@ -327,53 +296,27 @@ export default function Sidebar({
           id: "announcements",
           label: "Announcements",
           href: "/admin/announcements",
-          icon: (
-            <RailIcon>
-              <Megaphone strokeWidth={2} />
-            </RailIcon>
-          ),
+          icon: <NavIcon name="megaphone" />,
         },
         {
           id: "discussions",
           label: "Discussions",
           href: "/discussions",
-          icon: (
-            <RailIcon>
-              <MessagesSquare strokeWidth={2} />
-            </RailIcon>
-          ),
+          icon: <NavIcon name="chat" />,
         },
         {
           id: "packages",
           label: "Packages & Sales",
           href: "/admin/packages",
-          icon: (
-            <RailIcon>
-              <ShoppingBag strokeWidth={2} />
-            </RailIcon>
-          ),
+          icon: <NavIcon name="bag" />,
         },
         {
           id: "reports",
           label: "Reports",
           href: "/admin/reports",
-          icon: (
-            <RailIcon>
-              <BarChart3 strokeWidth={2} />
-            </RailIcon>
-          ),
+          icon: <NavIcon name="chart" />,
         },
         // Theme Studio hidden from the nav (route /admin/theme-studio still exists).
-        {
-          id: "profile",
-          label: "Profile",
-          href: "/admin/profile",
-          icon: (
-            <RailIcon>
-              <UserRound strokeWidth={2} />
-            </RailIcon>
-          ),
-        },
       ];
     }
 
@@ -382,20 +325,12 @@ export default function Sidebar({
         id: "dashboard",
         label: "Dashboard",
         href: "/student/dashboard",
-        icon: (
-          <RailIcon>
-            <LayoutDashboard strokeWidth={2} />
-          </RailIcon>
-        ),
+        icon: <NavIcon name="home" />,
       },
       {
         id: "learning",
         label: "Learning",
-        icon: (
-          <RailIcon>
-            <GraduationCap strokeWidth={2} />
-          </RailIcon>
-        ),
+        icon: <NavIcon name="learn" />,
         children: [
           { id: "my-courses", label: "My Courses", href: "/student/my-courses" },
           { id: "study-plan", label: "Study plan", href: "/student/study-plan" },
@@ -409,21 +344,13 @@ export default function Sidebar({
         id: "discussions",
         label: "Discussions",
         href: "/discussions",
-        icon: (
-          <RailIcon>
-            <MessagesSquare strokeWidth={2} />
-          </RailIcon>
-        ),
+        icon: <NavIcon name="chat" />,
       },
       {
         id: "notifications",
         label: "Notifications",
         href: "/student/notifications",
-        icon: (
-          <RailIcon>
-            <Bell strokeWidth={2} />
-          </RailIcon>
-        ),
+        icon: <NavIcon name="bell" />,
       },
       ...(hasShop
         ? [
@@ -431,33 +358,15 @@ export default function Sidebar({
               id: "shop",
               label: "Shop",
               href: "/student/shop",
-              icon: (
-                <RailIcon>
-                  <ShoppingBag strokeWidth={2} />
-                </RailIcon>
-              ),
+              icon: <NavIcon name="bag" />,
             },
           ]
         : []),
       {
         id: "ai",
-        label: "AI Assistant",
+        label: ASSISTANT,
         href: "/student/ai-assistant",
-        icon: (
-          <RailIcon>
-            <Bot strokeWidth={2} />
-          </RailIcon>
-        ),
-      },
-      {
-        id: "profile",
-        label: "My Profile",
-        href: "/student/profile",
-        icon: (
-          <RailIcon>
-            <UserRound strokeWidth={2} />
-          </RailIcon>
-        ),
+        icon: <NavIcon name="robot" />,
       },
     ];
   }, [isAdmin, hasShop]);
@@ -512,6 +421,7 @@ export default function Sidebar({
   const footItems: NavItemData[] = [];
   const roleLabel = user.role === "superadmin" ? "Super admin" : user.role === "admin" ? "Admin" : "Student";
   const plan = plans.find((p) => p.id === shop?.current);
+  const planUntil = plan && shop?.currentUntil ? new Date(shop.currentUntil).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : null;
   const planHref = hasShop ? "/student/shop?tab=features" : "/student/profile";
   const photo = getProfilePhotoSrc(user.profilePhoto);
   const displayName = `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.username;
@@ -634,7 +544,7 @@ export default function Sidebar({
       </TooltipProvider>
 
       <DropdownMenu>
-        {/* The plan badge is its own link, so it sits beside the menu button instead of inside it. */}
+        {/* One card for the person and their plan. The medal is its own link, so it sits beside the menu button, not inside it. */}
         <div className="rail-account">
           <DropdownMenuTrigger asChild>
             <button type="button" className="rail-account-btn" aria-label={`Account menu for ${displayName}`}>
@@ -647,18 +557,21 @@ export default function Sidebar({
                 <>
                   <span className="rail-user-text">
                     <span className="rail-user-name">{displayName}</span>
-                    {plan ? null : <span className={cn("rail-role", isAdmin && "admin")}>{roleLabel}</span>}
+                    {plan ? (
+                      <span className={cn("rail-plan-name", plan.id)}>{planUntil ? `${plan.label}, until ${planUntil}` : `${plan.label} plan`}</span>
+                    ) : (
+                      <span className={cn("rail-role", isAdmin && "admin")}>{roleLabel}</span>
+                    )}
                   </span>
-                  <ChevronsUpDown className="rail-account-chev" strokeWidth={2} aria-hidden />
+                  {plan ? null : <ChevronsUpDown className="rail-account-chev" strokeWidth={2} aria-hidden />}
                 </>
               )}
             </button>
           </DropdownMenuTrigger>
           {plan && !collapsed ? (
-            <Link href={planHref} onClick={handleNavigate} className={cn("rail-plan", plan.id)} title="See your plan">
-              <PlanEmblem plan={plan.id} />
-              {plan.label}
-              <span className="sr-only"> plan, see what it includes</span>
+            <Link href={planHref} onClick={handleNavigate} className="rail-plan" title={`See what ${plan.label} includes`}>
+              <PlanEmblem plan={plan.id} size={46} />
+              <span className="sr-only">{plan.label} plan, see what it includes</span>
             </Link>
           ) : null}
         </div>
@@ -688,6 +601,12 @@ export default function Sidebar({
               </Link>
             </DropdownMenuItem>
           ) : null}
+          <DropdownMenuItem asChild className="dsh-menu-item">
+            <Link href={profileHref} onClick={handleNavigate}>
+              <UserRound strokeWidth={2} aria-hidden />
+              My profile
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem asChild className="dsh-menu-item">
             <Link href={`${profileHref}?tab=security`} onClick={handleNavigate}>
               <KeyRound strokeWidth={2} aria-hidden />

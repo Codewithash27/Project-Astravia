@@ -76,13 +76,13 @@ export function passwordResetEmail(name: string, link: string, minutes: number):
   return {
     subject: `Reset your ${BRAND} password`,
     text: `Hi ${name},\n\nUse this link to set a new ${BRAND} password. It works once and expires in ${minutes} minutes:\n${link}\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.`,
-    html: `<div style="font-family:Arial,sans-serif;background:#0b0d0f;padding:32px;color:#f2f5f6">
-  <div style="max-width:480px;margin:0 auto;background:#14171a;border:1px solid #2b3036;border-radius:20px;padding:28px">
-    <p style="margin:0 0 6px;font-size:22px;font-weight:bold">${BRAND_PARTS[0]}<span style="color:#4fe0a0;font-style:italic">${BRAND_PARTS[1]}</span></p>
+    html: `<div style="font-family:Arial,sans-serif;background:#09090f;padding:32px;color:#f2f5f6">
+  <div style="max-width:480px;margin:0 auto;background:#15151f;border:1px solid #2d2d40;border-radius:20px;padding:28px">
+    <p style="margin:0 0 6px;font-size:22px;font-weight:bold">${BRAND_PARTS[0]}<span style="color:#58b9f9;font-style:italic">${BRAND_PARTS[1]}</span></p>
     <h1 style="margin:16px 0 8px;font-size:22px">Reset your password</h1>
-    <p style="color:#a1a9b1;line-height:1.5">Hi ${safeName}, tap the button to choose a new password. The link works once and expires in ${minutes} minutes.</p>
-    <p style="margin:24px 0"><a href="${safeLink}" style="background:#4fe0a0;color:#0b0f0e;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:99px;display:inline-block">Set a new password</a></p>
-    <p style="color:#a1a9b1;font-size:12px;line-height:1.5">If you didn't ask for this, ignore this email. Your password stays the same.</p>
+    <p style="color:#a3a6b6;line-height:1.5">Hi ${safeName}, tap the button to choose a new password. The link works once and expires in ${minutes} minutes.</p>
+    <p style="margin:24px 0"><a href="${safeLink}" style="background:#58b9f9;color:#04121d;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:99px;display:inline-block">Set a new password</a></p>
+    <p style="color:#a3a6b6;font-size:12px;line-height:1.5">If you didn't ask for this, ignore this email. Your password stays the same.</p>
   </div>
 </div>`,
   };

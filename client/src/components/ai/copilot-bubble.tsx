@@ -13,7 +13,7 @@ import { QuestionsLeft } from "./questions-left";
 const MET_KEY = "astra.met";
 
 /** No help during a quiz or an exam, and the full page has its own chat. */
-const HIDDEN = /^\/student\/(ai-assistant|quiz\/|take-exam\/)/;
+const HIDDEN = /^\/student\/(dashboard$|ai-assistant|quiz\/|take-exam\/)/;
 
 /** The robot at the bottom of every student page. Opens a small chat that shares its conversation with the full page. */
 export function CopilotBubble() {
