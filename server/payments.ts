@@ -25,7 +25,7 @@ import { storage } from "./storage";
 import { expireOrderAccess, grantAccess } from "./access";
 import { assistantLimits } from "./assistant-limit";
 import { featuresByCourse, plansBought, stillRuns } from "./feature-access";
-import { courseFeatures, openFeatures, planFor, plans, toSaved, type CourseFeature, type PlanId } from "@shared/plans";
+import { courseFeatures, openFeatures, planFor, planOf, plans, toSaved, type CourseFeature, type PlanId } from "@shared/plans";
 import { accessGrants, courses, enrollments, lessons, modules, orders, packageCourses, packages, tenants, users, type Order, type Package } from "@shared/schema";
 
 const RZP_API = "https://api.razorpay.com/v1";
@@ -701,11 +701,8 @@ export function registerPaymentRoutes(app: Express) {
         upgrade: publicUpgrade(own.upgrade),
       });
 
-      // The biggest plan whose features they already have in every course (a batch can give them too).
-      const mine = Array.from(have.values());
-      const current = [...plans]
-        .reverse()
-        .find((p) => mine.length > 0 && p.features.every((f) => (f === "ai" ? mine.some((set) => set.has(f)) : mine.every((set) => set.has(f)))));
+      // A batch can give them the features of a plan too.
+      const current = planOf(Array.from(have.values()));
       const paidPlan = bought.find((b) => stillRuns(b.until) && planFor(b.features)?.id === current?.id);
 
       res.json({

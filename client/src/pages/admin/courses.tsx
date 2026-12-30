@@ -1,25 +1,15 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import CourseEditor from "@/components/courses/course-editor";
-import { PageHeader } from "@/components/courses/library/page-header";
-import { FactLine } from "@/components/dashboard/fact-line";
-import { TablePager } from "@/components/ui/table-pager";
-import { DashSkeleton } from "@/components/dashboard/DashboardShell";
+import { CourseSide, CourseTile, type CourseRow } from "@/components/courses/course-shelf";
+import { Card } from "@/components/dashboard/student-cards";
+import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
+import { useEscape } from "@/hooks/use-escape";
 import { cn } from "@/lib/utils";
-import { Link } from "wouter";
+import { wantsNew } from "@/lib/wants-new";
 import { AssignStudentsDialog } from "@/components/courses/assign-students-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Plus,
-  Trash2,
-  Users,
-  Eye,
-  Pencil,
-  Search,
-  UserPlus,
-} from "lucide-react";
-import { useClientPagination } from "@/hooks/use-client-pagination";
-import { ActionTooltip } from "@/components/ui/action-tooltip";
+import { Plus, Search, Trash2, Users } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -31,32 +21,29 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { getCourseThumbnailSrc } from "@/lib/course-thumbnail";
 
-const COURSES_PAGE_SIZE = 10;
-
-const COURSE_FILTERS: { id: string; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "beginner", label: "Beginner" },
-  { id: "intermediate", label: "Intermediate" },
-  { id: "advanced", label: "Advanced" },
-];
+const LEVELS = ["All", "Beginner", "Intermediate", "Advanced"];
 
 export default function AdminCourses() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(wantsNew);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<any>(null);
   const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
   const [initialEnrolledIds, setInitialEnrolledIds] = useState<number[]>([]);
   const [batchLockedUserIds, setBatchLockedUserIds] = useState<number[]>([]);
-  const [levelFilter, setLevelFilter] = useState<string>("all");
+  const [level, setLevel] = useState(LEVELS[0]);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const shelfRef = useRef<HTMLDivElement>(null);
   const assignSelectionReady = useRef(false);
   const { toast } = useToast();
 
-  const { data: courses = [] as any[], isLoading: isLoadingCourses, isError: coursesError, refetch: refetchCourses } = useQuery<any[]>({
-    queryKey: ["/api/courses"],
+  // Under the "/api/courses" key, so everything that refreshes the courses refreshes this too.
+  const { data: courses, isError, refetch } = useQuery<CourseRow[]>({
+    queryKey: ["/api/courses", "admin"],
+    queryFn: async () => (await apiRequest("GET", "/api/admin/courses")).json(),
+    staleTime: 0,
   });
 
   const { data: allUsers = [] } = useQuery<any[]>({
@@ -64,41 +51,6 @@ export default function AdminCourses() {
   });
 
   const students = allUsers.filter((u) => u.role === "student");
-
-  const courseIdsKey = courses.map((c) => c.id).join(",");
-
-  type CourseRoster = {
-    count: number;
-    averageProgress: number | null;
-  };
-
-  const { data: courseRosters = {} } = useQuery<Record<number, CourseRoster>>({
-    queryKey: ["/api/enrollments/counts", courseIdsKey],
-    enabled: courses.length > 0,
-    queryFn: async () => {
-      const pairs = await Promise.all(
-        courses.map(async (course) => {
-          try {
-            const res = await apiRequest("GET", `/api/enrollments/course/${course.id}`);
-            const list = await res.json();
-            if (!Array.isArray(list) || list.length === 0) {
-              return [course.id, { count: 0, averageProgress: null }] as const;
-            }
-            const progresses = list
-              .map((row: { progress?: number }) => Number(row.progress))
-              .filter((value: number) => Number.isFinite(value));
-            const averageProgress = progresses.length
-              ? Math.round(progresses.reduce((sum: number, value: number) => sum + value, 0) / progresses.length)
-              : null;
-            return [course.id, { count: list.length, averageProgress }] as const;
-          } catch {
-            return [course.id, { count: 0, averageProgress: null }] as const;
-          }
-        })
-      );
-      return Object.fromEntries(pairs);
-    },
-  });
 
   const { data: courseEnrollments = [], isLoading: isLoadingEnrollments } = useQuery<any[]>({
     queryKey: ["/api/enrollments/course", selectedCourse?.id],
@@ -187,7 +139,6 @@ export default function AdminCourses() {
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/course"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/user"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/enrollments/counts"] });
     },
     onError: (error: any) => {
       toast({
@@ -285,191 +236,91 @@ export default function AdminCourses() {
     });
   };
 
-  const getEnrollmentCount = (course: any) =>
-    courseRosters[course.id]?.count ??
-    course.enrollmentCount ??
-    course.enrollments?.length ??
-    0;
-
   const confirmDeleteCourse = () => {
     if (selectedCourse?.id) {
       deleteMutation.mutate(selectedCourse.id);
     }
   };
 
-  const filteredCourses = useMemo(
-    () =>
-      courses.filter((course: any) => {
-        const matchesSearch =
-          (course.title?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-          (course.description?.toLowerCase() || "").includes(searchTerm.toLowerCase());
-        const matchesLevel = levelFilter === "all" || String(course.difficulty || "").toLowerCase() === levelFilter;
-        return matchesSearch && matchesLevel;
-      }),
-    [courses, searchTerm, levelFilter]
-  );
+  const q = searchTerm.trim().toLowerCase();
+  const inLevel = (c: CourseRow, l: string) => l === "All" || c.difficulty.toLowerCase() === l.toLowerCase();
+  const rows = (courses ?? []).filter((c) => inLevel(c, level) && `${c.title} ${c.category}`.toLowerCase().includes(q));
+  const open = rows.find((c) => c.id === openId);
 
-  const { page, total, pageCount, pageItems, setPage } = useClientPagination(
-    filteredCourses,
-    COURSES_PAGE_SIZE
-  );
-
+  const pick = (c: CourseRow) => setOpenId(c.id === openId ? null : c.id);
+  const close = useCallback(() => setOpenId(null), []);
+  useEscape(!!open, close);
+  // Opening moves the cards, and on a phone it replaces them: keep the one that was pressed in sight.
+  const lastOpen = useRef<number | null>(null);
   useEffect(() => {
-    setPage(1);
-  }, [searchTerm, levelFilter, setPage]);
-
-  const rosters = Object.values(courseRosters).filter((roster) => roster.count > 0 && roster.averageProgress != null);
-  // the same figure as the dashboard: the average of the courses, each counted once
-  const averageProgress = rosters.length
-    ? Math.round(rosters.reduce((sum, roster) => sum + (roster.averageProgress ?? 0), 0) / rosters.length)
-    : null;
+    const id = open?.id ?? lastOpen.current;
+    lastOpen.current = open?.id ?? null;
+    if (id === null) return;
+    const card = shelfRef.current?.querySelector<HTMLElement>(`[data-course="${id}"]`);
+    if (card?.offsetParent) card.scrollIntoView({ block: "nearest" });
+    else shelfRef.current?.closest("main")?.scrollTo(0, 0);
+  }, [open?.id]);
 
   return (
     <DashboardLayout>
-      <PageHeader onCreate={handleCreateCourse}>
-        <FactLine
-          items={[
-            [isLoadingCourses ? "—" : courses.reduce((sum, course) => sum + getEnrollmentCount(course), 0), "enrollments"],
-            [averageProgress == null ? "—" : `${averageProgress}%`, "average progress"],
-          ]}
-        />
-      </PageHeader>
+      <div className="hm">
+        <header className="hm-top co-top">
+          <MobileMenuButton />
+          <h1>Courses</h1>
+          {courses?.length ? (
+            <>
+              <div className="tp-tabs" role="group" aria-label="Which courses">
+                {LEVELS.map((l) => (
+                  <button key={l} type="button" aria-pressed={l === level} onClick={() => setLevel(l)}>
+                    {l}<span>{courses.filter((c) => inLevel(c, l)).length}</span>
+                  </button>
+                ))}
+              </div>
+              <label className="tp-find">
+                <Search aria-hidden />
+                <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search courses" />
+              </label>
+            </>
+          ) : null}
+          <button type="button" className="ha-add" aria-label="Add a course" title="Add a course" onClick={handleCreateCourse}>
+            <Plus strokeWidth={2.4} aria-hidden />
+          </button>
+        </header>
 
-      <section className="dsh-card dt-card">
-        <div className="cmt-card-head">
-          <div className="crt-tabs" role="group" aria-label="Filter courses">
-            {COURSE_FILTERS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-pressed={levelFilter === option.id}
-                className={cn(levelFilter === option.id && "on")}
-                onClick={() => setLevelFilter(option.id)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          <label className="res-search crt-search">
-            <Search strokeWidth={2} aria-hidden />
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search courses..."
-              aria-label="Search courses"
-            />
-          </label>
-        </div>
-        {isLoadingCourses ? (
-          <div className="res-list">
-            <DashSkeleton />
-            <DashSkeleton />
-          </div>
-        ) : coursesError ? (
-          <div className="lib-state">
-            <h2>Couldn&apos;t load courses</h2>
-            <button type="button" className="lib-new" onClick={() => refetchCourses()}>
-              Try again
-            </button>
-          </div>
-        ) : courses.length === 0 ? (
-          <div className="lib-state">
-            <h2>No courses yet</h2>
-            <button type="button" className="lib-new" onClick={handleCreateCourse}>
-              <Plus strokeWidth={2.4} aria-hidden />
-              New course
-            </button>
-          </div>
-        ) : filteredCourses.length === 0 ? (
-          <div className="lib-state">
-            <h2>No courses match</h2>
-          </div>
+        {isError && !courses ? (
+          <Card className="hm-note">
+            <h2>The courses did not load</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+          </Card>
         ) : (
-          <table className="dt">
-            <thead className="sr-only">
-              <tr>
-                <th scope="col">Course</th>
-                <th scope="col" className="lo">Level and duration</th>
-                <th scope="col" className="lo">Students</th>
-                <th scope="col" className="mid">Avg. progress</th>
-                <th scope="col" className="act"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageItems.map((course: any) => {
-                const href = `/admin/courses/${course.id}/progress`;
-                const roster = courseRosters[course.id];
-                const progress = roster && roster.count > 0 ? roster.averageProgress : null;
-                const thumbnail = getCourseThumbnailSrc(course.thumbnail);
-                return (
-                  <tr key={course.id}>
-                    <td>
-                      <Link href={href} className="bat-name">
-                        <span className="dt-thumb">
-                          {thumbnail ? <img src={thumbnail} alt="" /> : String(course.title || "C").charAt(0).toUpperCase()}
-                        </span>
-                        <span>
-                          <strong>{course.title}</strong>
-                          <small>
-                            {course.category}
-                            {progress != null ? <span className="dt-sm">· {progress}%</span> : null}
-                          </small>
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="lo">
-                      <b className="cap">{course.difficulty || "–"}</b>
-                      <small>{course.duration ? `${course.duration} weeks` : "No duration"}</small>
-                    </td>
-                    <td className="lo">
-                      <b>{getEnrollmentCount(course)}</b>
-                      <small>{getEnrollmentCount(course) === 1 ? "student" : "students"}</small>
-                    </td>
-                    <td className="mid prog">
-                      {progress != null ? (
-                        <>
-                          <b>{progress}% done</b>
-                          <span className="rpt-track"><i style={{ width: `${progress}%` }} /></span>
-                        </>
-                      ) : (
-                        <b className="dim">–</b>
-                      )}
-                    </td>
-                    <td className="act">
-                      <span>
-                        <ActionTooltip label="View" className="course-tip">
-                          <Link href={href} className="crt-icon" aria-label={`View ${course.title}`}>
-                            <Eye size={16} aria-hidden />
-                          </Link>
-                        </ActionTooltip>
-                        <ActionTooltip label="Edit" className="course-tip">
-                          <button type="button" className="crt-icon" aria-label={`Edit ${course.title}`} onClick={() => handleEditCourse(course)}>
-                            <Pencil size={16} aria-hidden />
-                          </button>
-                        </ActionTooltip>
-                        <ActionTooltip label="Assign students" className="course-tip">
-                          <button type="button" className="crt-icon" aria-label={`Assign students to ${course.title}`} onClick={() => openAssignDialog(course)}>
-                            <UserPlus size={16} aria-hidden />
-                          </button>
-                        </ActionTooltip>
-                        <ActionTooltip label="Delete" className="course-tip">
-                          <button type="button" className="crt-icon danger" aria-label={`Delete ${course.title}`} onClick={() => handleDeleteCourse(course)}>
-                            <Trash2 size={16} aria-hidden />
-                          </button>
-                        </ActionTooltip>
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className={cn("co", open && "open")} ref={shelfRef} aria-busy={!courses}>
+            <div className="co-list">
+              {!courses ? (
+                <div className="co-grid">{Array.from({ length: 4 }, (_, i) => <div key={i} className="hm-card hm-wait" />)}</div>
+              ) : rows.length ? (
+                <div className="co-grid">
+                  {rows.map((c) => <CourseTile key={c.id} course={c} open={c === open} onPick={() => pick(c)} />)}
+                </div>
+              ) : (
+                <Card className="co-none">
+                  <p>{q ? "No course matches this search." : courses.length ? "No courses here." : "No courses yet."}</p>
+                  {courses.length ? null : <button type="button" className="hm-btn" onClick={handleCreateCourse}>Add the first one</button>}
+                </Card>
+              )}
+            </div>
+            {open ? (
+              <CourseSide
+                course={open}
+                onClose={close}
+                onEdit={() => handleEditCourse(open)}
+                onStudents={() => openAssignDialog(open)}
+                onDelete={() => handleDeleteCourse(open)}
+              />
+            ) : null}
+          </div>
         )}
-        {!isLoadingCourses && !coursesError ? (
-          <TablePager page={page} pageCount={pageCount} pageSize={COURSES_PAGE_SIZE} total={total} noun={total === 1 ? "course" : "courses"} onPage={setPage} />
-        ) : null}
-      </section>
+      </div>
 
       <CourseEditor
         key={selectedCourse?.id || "new-course"}

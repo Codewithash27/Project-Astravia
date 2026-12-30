@@ -98,7 +98,7 @@ export default function StudentNotifications() {
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <PageHead crumb="Student" title="Notifications">
+        <PageHead title="Notifications">
           {unread > 0 && notes ? (
             <HeaderIconButton
               label="Mark all as read"

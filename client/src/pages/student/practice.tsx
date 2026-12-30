@@ -206,7 +206,7 @@ export default function StudentPractice() {
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <PageHead crumb="Learning / Practice" title="Practice test">
+        <PageHead title="Practice test">
           {!round && ready.length > 0 ? (<p className="fact-line">Pick any question, or run through your mistakes. Practice never changes your results.</p>) : null}
         </PageHead>
         {round ? (

@@ -79,12 +79,12 @@ export const batchFormSchema = z
       .min(1, { message: "Select at least one course" }),
     trainerId: z.coerce.number({ required_error: "Please select a trainer" }),
     startDate: z.date({ required_error: "Please select a start date" }),
-    endDate: z.date({ required_error: "Please select an end date" }),
+    endDate: z.date().optional(),
     batchTime: z.string().min(1, { message: "Please enter batch time" }),
     description: z.string().optional(),
     isActive: z.boolean().default(true),
   })
-  .refine((data) => data.endDate >= data.startDate, {
+  .refine((data) => !data.endDate || data.endDate >= data.startDate, {
     message: "End date must be on or after start date",
     path: ["endDate"],
   });

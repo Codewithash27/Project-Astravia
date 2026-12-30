@@ -1,3 +1,3 @@
 /* The page's own colour from the first moment, so no white flash shows while the app loads. Same values as --c-page in index.css. */
-html { background: rgb(9 9 15); color-scheme: dark; }
-html[data-theme="light"] { background: rgb(229 231 237); color-scheme: light; }
+html { background: rgb(7 7 22); color-scheme: dark; }
+html[data-theme="light"] { background: rgb(226 228 243); color-scheme: light; }

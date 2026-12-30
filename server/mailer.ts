@@ -76,12 +76,12 @@ export function passwordResetEmail(name: string, link: string, minutes: number):
   return {
     subject: `Reset your ${BRAND} password`,
     text: `Hi ${name},\n\nUse this link to set a new ${BRAND} password. It works once and expires in ${minutes} minutes:\n${link}\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.`,
-    html: `<div style="font-family:Arial,sans-serif;background:#09090f;padding:32px;color:#f2f5f6">
-  <div style="max-width:480px;margin:0 auto;background:#15151f;border:1px solid #2d2d40;border-radius:20px;padding:28px">
-    <p style="margin:0 0 6px;font-size:22px;font-weight:bold">${BRAND_PARTS[0]}<span style="color:#58b9f9;font-style:italic">${BRAND_PARTS[1]}</span></p>
+    html: `<div style="font-family:Arial,sans-serif;background:#070716;padding:32px;color:#f2f5f6">
+  <div style="max-width:480px;margin:0 auto;background:#101028;border:1px solid #30325f;border-radius:20px;padding:28px">
+    <p style="margin:0 0 6px;font-size:22px;font-weight:bold">${BRAND_PARTS[0]}<span style="color:#969eff;font-style:italic">${BRAND_PARTS[1]}</span></p>
     <h1 style="margin:16px 0 8px;font-size:22px">Reset your password</h1>
     <p style="color:#a3a6b6;line-height:1.5">Hi ${safeName}, tap the button to choose a new password. The link works once and expires in ${minutes} minutes.</p>
-    <p style="margin:24px 0"><a href="${safeLink}" style="background:#58b9f9;color:#04121d;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:99px;display:inline-block">Set a new password</a></p>
+    <p style="margin:24px 0"><a href="${safeLink}" style="background:#969eff;color:#0a0a26;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:99px;display:inline-block">Set a new password</a></p>
     <p style="color:#a3a6b6;font-size:12px;line-height:1.5">If you didn't ask for this, ignore this email. Your password stays the same.</p>
   </div>
 </div>`,

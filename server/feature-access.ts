@@ -10,23 +10,24 @@
  * so buying an upgrade only ever adds.
  */
 import type { Express } from "express";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "./db";
 import { activeGrant } from "./module-access";
-import { accessGrants, batches, enrollments, orders } from "@shared/schema";
-import { courseFeatures, featureInfo, openFeatures, toSaved, type CourseFeature } from "@shared/plans";
+import { accessGrants, batches, enrollments, orders, users } from "@shared/schema";
+import { courseFeatures, featureInfo, openFeatures, planFor, planOf, toSaved, type CourseFeature, type PlanId } from "@shared/plans";
 
 type Person = { id: number; role: string };
 
 const isStaff = (user: Person) => user.role === "admin" || user.role === "superadmin";
 
 /** Paid plans, running or not. Refunded ones are left out. */
-export const plansBought = (userId: number) =>
+const boughtBy = (who: SQL) =>
   db
-    .select({ features: orders.accessFeatures, until: orders.accessExpiresAt })
+    .select({ userId: orders.userId, features: orders.accessFeatures, until: orders.accessExpiresAt })
     .from(orders)
-    .where(and(eq(orders.userId, userId), eq(orders.kind, "plan"), eq(orders.status, "paid")));
+    .where(and(who, eq(orders.kind, "plan"), eq(orders.status, "paid")));
+export const plansBought = (userId: number) => boughtBy(eq(orders.userId, userId));
 
 export const stillRuns = (until: Date | null) => !until || until > new Date();
 
@@ -35,9 +36,37 @@ export const stillRuns = (until: Date | null) => !until || until > new Date();
  * unless `ended` is set: a certificate earned in time is still theirs after the access runs out.
  */
 export async function featuresByCourse(userId: number, { ended = false } = {}) {
-  const bought = await plansBought(userId);
+  const all = await loadFeatures(eq(accessGrants.userId, userId), eq(orders.userId, userId), ended);
+  return all.get(userId) ?? new Map<number, Set<CourseFeature>>();
+}
+
+/** The plan each student is on now, and when it ends if they bought it. A student without a course is on none. */
+export async function studentPlans(tenantId: number) {
+  const students = db.select({ id: users.id }).from(users).where(and(eq(users.tenantId, tenantId), eq(users.role, "student")));
+  const ordersOf = inArray(orders.userId, students);
+  const [all, bought] = await Promise.all([loadFeatures(inArray(accessGrants.userId, students), ordersOf, false), boughtBy(ordersOf)]);
+  const out = new Map<number, { id: PlanId; until: Date | null }>();
+  all.forEach((have, userId) => {
+    const plan = planOf(Array.from(have.values()));
+    if (!plan) return;
+    const order = bought.find((b) => b.userId === userId && stillRuns(b.until) && planFor(b.features)?.id === plan.id);
+    out.set(userId, { id: plan.id, until: order?.until ?? null });
+  });
+  return out;
+}
+
+export async function planCounts(tenantId: number) {
+  const out: Record<PlanId, number> = { basic: 0, plus: 0, premium: 0 };
+  (await studentPlans(tenantId)).forEach((plan) => out[plan.id]++);
+  return out;
+}
+
+/** Student id → course id → extras. The two conditions pick the same students in both tables. */
+async function loadFeatures(grantsOf: SQL, ordersOf: SQL, ended: boolean) {
+  const bought = await boughtBy(ordersOf);
   const rows = await db
     .select({
+      userId: accessGrants.userId,
       courseId: accessGrants.courseId,
       source: accessGrants.source,
       batch: batches.features,
@@ -48,20 +77,23 @@ export async function featuresByCourse(userId: number, { ended = false } = {}) {
     .leftJoin(batches, and(eq(accessGrants.source, "batch"), eq(batches.id, accessGrants.sourceId)))
     .leftJoin(orders, and(eq(accessGrants.source, "package"), eq(orders.id, accessGrants.sourceId)))
     .leftJoin(enrollments, and(eq(enrollments.userId, accessGrants.userId), eq(enrollments.courseId, accessGrants.courseId)))
-    .where(and(eq(accessGrants.userId, userId), ended ? undefined : activeGrant));
+    .where(and(grantsOf, ended ? undefined : activeGrant));
 
-  const out = new Map<number, Set<CourseFeature>>();
+  const all = new Map<number, Map<number, Set<CourseFeature>>>();
   for (const r of rows) {
     const open = openFeatures(r.source === "batch" ? r.batch : r.source === "package" ? r.order : null);
-    const set = out.get(r.courseId) ?? new Set<CourseFeature>();
+    const mine = all.get(r.userId) ?? new Map<number, Set<CourseFeature>>();
+    const set = mine.get(r.courseId) ?? new Set<CourseFeature>();
     open.forEach((f) => set.add(f));
     for (const plan of bought) {
+      if (plan.userId !== r.userId) continue;
       const inTime = ended && r.completedAt && plan.until && r.completedAt <= plan.until;
       if (stillRuns(plan.until) || inTime) openFeatures(plan.features).forEach((f) => set.add(f));
     }
-    out.set(r.courseId, set);
+    mine.set(r.courseId, set);
+    all.set(r.userId, mine);
   }
-  return out;
+  return all;
 }
 
 /** Test for one extra: `const has = await featureGate(user, "exams"); has(courseId)`. Admins have everything. */

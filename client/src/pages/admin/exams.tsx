@@ -1,15 +1,12 @@
-import { useMemo, useState } from "react";
-import { HeaderIconButton } from "@/components/ui/header-icon-button";
-import { DashSkeleton } from "@/components/dashboard/DashboardShell";
-import { FactLine } from "@/components/dashboard/fact-line";
-import { PageHead, PageNote } from "@/components/dashboard/page-parts";
-import { TablePager } from "@/components/ui/table-pager";
+import { useCallback, useState } from "react";
+import { Card } from "@/components/dashboard/student-cards";
+import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import ExamEditor from "@/components/exams/exam-editor";
-import { Button } from "@/components/ui/button";
-import { ActionTooltip } from "@/components/ui/action-tooltip";
-import { AlertTriangle, ClipboardList, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { ExamAllowRetakeDialog } from "@/components/exams/exam-allow-retake-dialog";
+import { ExamSide, ExamTable, stateOf, type ExamRow, type ExamState } from "@/components/exams/exam-table";
+import { Button } from "@/components/ui/button";
+import { AlertTriangle, Plus, Search, Trash2 } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -20,46 +17,37 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { useClientPagination } from "@/hooks/use-client-pagination";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { examPhase, examWhen } from "@shared/exam-window";
+import { wantsNew } from "@/lib/wants-new";
+import { useEscape } from "@/hooks/use-escape";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 
-function isPublished(exam: any) {
-  return exam?.acceptingResponses !== false;
-}
-
-type BoardView = "live" | "scheduled" | "closed";
-
-function boardOf(exam: any, now: number): BoardView {
-  const phase = examPhase(exam, now);
-  if (!isPublished(exam) || phase === "over") return "closed";
-  return phase === "soon" ? "scheduled" : "live";
-}
-
-const TABS: [BoardView | "all", string][] = [
+const TABS: [ExamState | "all", string][] = [
   ["all", "All"],
   ["live", "Live"],
   ["scheduled", "Scheduled"],
   ["closed", "Closed"],
 ];
-const CHIP: Record<BoardView, [string, string]> = { live: ["lime", "Live"], scheduled: ["cyan", "Scheduled"], closed: ["muted", "Closed"] };
-const ORDER: BoardView[] = ["live", "scheduled", "closed"];
+const ORDER: ExamState[] = ["live", "scheduled", "closed"];
 
 export default function AdminExams() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [courseFilter, setCourseFilter] = useState<number | null>(null);
-  const [boardView, setBoardView] = useState<BoardView | "all">("all");
-  const [selectedExam, setSelectedExam] = useState<any>(null);
+  const [tab, setTab] = useState<ExamState | "all">("all");
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [selectedExam, setSelectedExam] = useState<ExamRow | null>(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [retakeExam, setRetakeExam] = useState<any>(null);
+  const [isEditorOpen, setIsEditorOpen] = useState(wantsNew);
+  const [retakeExam, setRetakeExam] = useState<ExamRow | null>(null);
   const { toast } = useToast();
   const now = useNow();
 
-  const { data: exams = [], isLoading } = useQuery({
-    queryKey: ["/api/exams"],
+  // Under the "/api/exams" key, so everything that refreshes the exams refreshes this too. Results also change on other
+  // pages, so it is read again each time the page opens.
+  const { data: exams, isError, refetch } = useQuery<ExamRow[]>({
+    queryKey: ["/api/exams", "admin"],
+    queryFn: async () => (await apiRequest("GET", "/api/admin/exams")).json(),
+    staleTime: 0,
   });
 
   const { data: courses = [] } = useQuery<{ id: number; title: string }[]>({
@@ -130,7 +118,7 @@ export default function AdminExams() {
     deleteExamMutation.mutate(selectedExam.id);
   };
 
-  const openDeleteDialog = (exam: any) => {
+  const openDeleteDialog = (exam: ExamRow) => {
     setSelectedExam(exam);
     setIsDeleteDialogOpen(true);
   };
@@ -140,194 +128,79 @@ export default function AdminExams() {
     setIsEditorOpen(true);
   };
 
-  const handleEditExam = (exam: any) => {
+  const handleEditExam = (exam: ExamRow) => {
     setSelectedExam(exam);
     setIsEditorOpen(true);
   };
 
-  const getCourseName = (courseId: number) => {
-    const course = (courses as any[]).find((c: any) => c.id === courseId);
-    return course ? course.title : "Unknown Course";
-  };
+  const close = useCallback(() => setOpenId(null), []);
+  useEscape(openId !== null, close);
 
-  const list = exams as any[];
-  const inState = (state: BoardView) => list.filter((exam) => boardOf(exam, now) === state).length;
-  const courseIds = Array.from(new Set(list.map((exam) => Number(exam.courseId))));
   const term = searchTerm.trim().toLowerCase();
-  const found = list
-    .filter(
-      (exam) =>
-        (boardView === "all" || boardOf(exam, now) === boardView) &&
-        (courseFilter == null || Number(exam.courseId) === courseFilter) &&
-        (!term || `${exam.title} ${getCourseName(exam.courseId)} ${exam.description ?? ""}`.toLowerCase().includes(term)),
-    )
-    .sort((a, b) => ORDER.indexOf(boardOf(a, now)) - ORDER.indexOf(boardOf(b, now)) || Number(b.id) - Number(a.id));
-  const { page, setPage, pageCount, pageSize, total, pageItems } = useClientPagination(found);
+  const rows = (exams ?? [])
+    .filter((e) => (tab === "all" || stateOf(e, now) === tab) && (!term || `${e.title} ${e.course?.title ?? ""} ${e.description}`.toLowerCase().includes(term)))
+    .sort((a, b) => ORDER.indexOf(stateOf(a, now)) - ORDER.indexOf(stateOf(b, now)) || b.id - a.id);
+  const open = rows.find((e) => e.id === openId);
 
   return (
     <DashboardLayout>
-      <div className="dsh res">
-        <PageHead crumb="Academics / Exams" title="Exam board">
-          <div className="uex-tools">
-            <HeaderIconButton label="New exam" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={handleCreateExam} />
-          </div>
-          <FactLine
-            items={[
-              [isLoading ? "—" : inState("live"), "live now"],
-              inState("scheduled") ? [inState("scheduled"), "scheduled"] : null,
-              inState("closed") ? [inState("closed"), "closed"] : null,
-            ]}
-          />
-        </PageHead>
-        <section className="dsh-card dt-card">
-          <div className="cmt-card-head">
-            <div className="crt-tabs" role="group" aria-label="Filter exams by status">
-              {TABS.map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={boardView === id}
-                  className={cn(boardView === id && "on")}
-                  onClick={() => {
-                    setBoardView(id);
-                    setPage(1);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="dt-tools">
-              <select
-                className="dt-pick"
-                aria-label="Course"
-                value={courseFilter ?? ""}
-                onChange={(e) => {
-                  setCourseFilter(e.target.value ? Number(e.target.value) : null);
-                  setPage(1);
-                }}
-              >
-                <option value="">All courses</option>
-                {courseIds.map((id) => (
-                  <option key={id} value={id}>
-                    {getCourseName(id)}
-                  </option>
+      <div className="hm">
+        <header className="hm-top co-top">
+          <MobileMenuButton />
+          <h1>Exams</h1>
+          {exams?.length ? (
+            <>
+              <div className="tp-tabs" role="group" aria-label="Which exams">
+                {TABS.map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={id === tab} onClick={() => setTab(id)}>
+                    {label}<span>{id === "all" ? exams.length : exams.filter((e) => stateOf(e, now) === id).length}</span>
+                  </button>
                 ))}
-              </select>
-              <label className="res-search crt-search">
-                <Search strokeWidth={2} aria-hidden />
-                <input
-                  type="search"
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Search exams..."
-                  aria-label="Search exams"
-                />
+              </div>
+              <label className="tp-find">
+                <Search aria-hidden />
+                <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search exams" />
               </label>
-            </div>
-          </div>
-          {isLoading ? (
-            <div className="res-list">
-              <DashSkeleton />
-            </div>
-          ) : found.length === 0 ? (
-            list.length ? (
-              <PageNote title="No exams found" text="No exam matches your search or filter." />
-            ) : (
-              <PageNote title="No exams yet" text="Create the first one and choose who can take it.">
-                <button type="button" className="dsh-btn lime" onClick={handleCreateExam}>
-                  <Plus size={16} strokeWidth={2.4} aria-hidden />
-                  New exam
-                </button>
-              </PageNote>
-            )
-          ) : (
-            <table className="dt">
-              <thead className="sr-only">
-                <tr>
-                  <th scope="col">Exam</th>
-                  <th scope="col" className="lo">Course</th>
-                  <th scope="col" className="mid">Duration</th>
-                  <th scope="col" className="mid">Status</th>
-                  <th scope="col" className="act">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageItems.map((exam) => {
-                  const published = isPublished(exam);
-                  const [tone, label] = CHIP[boardOf(exam, now)];
-                  const when = examWhen(exam, now);
-                  const minutes = Number(exam.duration ?? 60);
-                  return (
-                    <tr key={exam.id}>
-                      <td>
-                        <button type="button" className="bat-name" onClick={() => handleEditExam(exam)}>
-                          <span className="bat-avatar">
-                            <ClipboardList size={18} aria-hidden />
-                          </span>
-                          <span>
-                            <strong>{exam.title}</strong>
-                            {exam.description?.trim() ? <small className="dt-line">{exam.description}</small> : null}
-                            <small className="dt-phone">
-                              {label}, {minutes} min
-                            </small>
-                          </span>
-                        </button>
-                      </td>
-                      <td className="lo">
-                        <b>{getCourseName(exam.courseId)}</b>
-                      </td>
-                      <td className="mid">
-                        <b className="nw">{minutes} min</b>
-                        <small>{exam.examType === "mcq" ? "MCQ" : "Theory"}</small>
-                      </td>
-                      <td className="mid">
-                        <span className={cn("res-chip", tone)}>{label}</span>
-                        {when ? <small className="dt-when">{when}</small> : null}
-                      </td>
-                      <td className="act">
-                        <span>
-                          <ActionTooltip label={published ? "Hide from students" : "Show to students"} className="course-tip">
-                            <button
-                              type="button"
-                              role="switch"
-                              className="dt-switch"
-                              aria-checked={published}
-                              aria-label={`${exam.title}, visible to students`}
-                              disabled={publishMutation.isPending}
-                              onClick={() => publishMutation.mutate({ examId: exam.id, acceptingResponses: !published })}
-                            />
-                          </ActionTooltip>
-                          <ActionTooltip label="Allow retake" className="course-tip">
-                            <button type="button" className="crt-icon" aria-label="Allow retake" onClick={() => setRetakeExam(exam)}>
-                              <RotateCcw size={16} aria-hidden />
-                            </button>
-                          </ActionTooltip>
-                          <ActionTooltip label="Edit exam" className="course-tip">
-                            <button type="button" className="crt-icon" aria-label="Edit exam" onClick={() => handleEditExam(exam)}>
-                              <Pencil size={16} aria-hidden />
-                            </button>
-                          </ActionTooltip>
-                          <ActionTooltip label="Delete exam" className="course-tip">
-                            <button type="button" className="crt-icon danger" aria-label="Delete exam" onClick={() => openDeleteDialog(exam)}>
-                              <Trash2 size={16} aria-hidden />
-                            </button>
-                          </ActionTooltip>
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-          {!isLoading ? (
-            <TablePager page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun={total === 1 ? "exam" : "exams"} onPage={setPage} />
+            </>
           ) : null}
-        </section>
+          <button type="button" className="ha-add" aria-label="Add an exam" title="Add an exam" onClick={handleCreateExam}>
+            <Plus strokeWidth={2.4} aria-hidden />
+          </button>
+        </header>
+
+        {isError && !exams ? (
+          <Card className="hm-note">
+            <h2>The exams did not load</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+          </Card>
+        ) : (
+          <div className={cn("tp-grid ex", !open && "alone", rows.length < 7 && "few")} aria-busy={!exams}>
+            <Card className={cn("tp-card", !exams && "hm-wait")}>
+              {!exams ? null : rows.length ? (
+                <ExamTable key={`${tab}|${term}`} rows={rows} now={now} selected={open} onPick={(e) => setOpenId(e.id === open?.id ? null : e.id)} />
+              ) : (
+                <div className="tp-none">
+                  <p>{term ? "No exam matches this search." : exams.length ? "No exams here." : "No exams yet."}</p>
+                  {exams.length ? null : <button type="button" className="hm-btn" onClick={handleCreateExam}>Add the first one</button>}
+                </div>
+              )}
+            </Card>
+            {open ? (
+              <ExamSide
+                key={open.id}
+                exam={open}
+                now={now}
+                saving={publishMutation.isPending}
+                onClose={close}
+                onShow={(show) => publishMutation.mutate({ examId: open.id, acceptingResponses: show })}
+                onEdit={() => handleEditExam(open)}
+                onRetake={() => setRetakeExam(open)}
+                onDelete={() => openDeleteDialog(open)}
+              />
+            ) : null}
+          </div>
+        )}
       </div>
 
       <ExamEditor
@@ -335,14 +208,17 @@ export default function AdminExams() {
         onOpenChange={setIsEditorOpen}
         courses={courses}
         batches={batches}
-        exam={selectedExam}
+        exam={selectedExam ? { ...selectedExam, acceptingResponses: selectedExam.acceptingResponses !== false } : undefined}
       />
 
       <ExamAllowRetakeDialog
         exam={retakeExam ? { id: retakeExam.id, title: retakeExam.title, courseId: retakeExam.courseId } : null}
         open={!!retakeExam}
         onOpenChange={(open) => {
-          if (!open) setRetakeExam(null);
+          if (open) return;
+          setRetakeExam(null);
+          // An allowed retake takes the old result away.
+          queryClient.invalidateQueries({ queryKey: ["/api/exams"] });
         }}
       />
 

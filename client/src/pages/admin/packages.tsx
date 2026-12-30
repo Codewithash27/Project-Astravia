@@ -777,7 +777,7 @@ function OrdersTab({ orders, isLoading, search }: { orders: AdminOrder[]; isLoad
 }
 
 export default function AdminPackagesPage() {
-  const [tab, setTab] = useState<"packages" | "plans" | "orders">("packages");
+  const [tab, setTab] = useState<"packages" | "plans" | "orders">(() => (new URLSearchParams(window.location.search).get("tab") === "orders" ? "orders" : "packages"));
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<AdminPackage | null>(null);
@@ -808,7 +808,6 @@ export default function AdminPackagesPage() {
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
-              <span className="k">Sales / Packages</span>
             </div>
             <h1 className="res-title">
               Packages & sales

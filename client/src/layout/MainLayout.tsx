@@ -67,12 +67,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const studentRoster =
     location === "/admin/students" || location.startsWith("/admin/students/");
   const courseLibrary =
-    location === "/admin/courses" || location === "/student/my-courses";
+    location === "/student/my-courses";
   const coursePlayer = /^\/student\/my-courses\/\d+/.test(location);
-  const dashHome = syncedDash || location === "/student/dashboard";
+  const dashHome = syncedDash || location === "/student/dashboard" || location === "/admin/students" || location === "/admin/courses" || location === "/admin/batches" || location === "/admin/exams" || location === "/admin/grading";
   const studentResults = studentRoster ||
-    location === "/student/results" || location === "/student/upcoming-exams" || location === "/admin/batches" ||
-    location === "/admin/exams" || location === "/admin/grading" ||
+    location === "/student/results" || location === "/student/upcoming-exams" ||
     location.startsWith("/admin/batches/") || location === "/admin/reports" ||
     /^\/admin\/courses\/\d+\/progress$/.test(location) || location === "/admin/profile" ||
     location === "/student/profile" || location === "/student/ai-assistant" || location === "/admin/course-materials" ||
@@ -87,7 +86,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     "U";
 
   return (
-    <div className={cn("app-shell flex h-screen overflow-hidden bg-background", darkShell && "dash-app", flushDark && "course-shell")}>
+    <div className={cn("app-shell flex h-screen overflow-hidden bg-background", darkShell && "dash-app", flushDark && "course-shell", user && user.role !== "student" && "admin")}>
       {user?.mustChangePassword ? <ForcePasswordChange /> : null}
       <Sidebar
         mobileOpen={isMobile && mobileOpen}

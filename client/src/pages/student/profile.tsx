@@ -226,7 +226,6 @@ export default function StudentProfile() {
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
-              <span className="k">Account / Profile</span>
             </div>
             <h1 className="res-title">
               My profile

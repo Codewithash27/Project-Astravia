@@ -38,7 +38,6 @@ export function PageHeader({
               <Menu strokeWidth={2} />
             </button>
           )}
-          <span className="k">{student ? "Learning / My courses" : "Academics / Courses"}</span>
         </div>
         <h1 className="lib-title">
           {student ? (

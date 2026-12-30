@@ -64,7 +64,7 @@ export const questionLanguage = (question: string) =>
 type Person = { id: number; role: string; tenantId: number };
 
 /** The student's own time zone if the browser sent a real one, else India's. */
-const knownZone = (zone: unknown) => {
+export const knownZone = (zone: unknown) => {
   try {
     return new Intl.DateTimeFormat("en", { timeZone: String(zone) }).resolvedOptions().timeZone;
   } catch {

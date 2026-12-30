@@ -1,30 +1,22 @@
-import { useState, useEffect } from "react";
-import { HeaderIconButton } from "@/components/ui/header-icon-button";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "wouter";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { format } from "date-fns";
 import {
   Calendar as CalendarIcon,
-  Eye,
-  Pencil,
   Plus,
   Search,
   Trash2,
-  UserPlus,
   Users,
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { batchFormSchema, type BatchFormValues } from "@/lib/form-schemas";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
-import { DashSkeleton } from "@/components/dashboard/DashboardShell";
+import { Card } from "@/components/dashboard/student-cards";
+import { BatchLine, BatchSide, byTime, type BatchRow } from "@/components/batches/batch-list";
 import EnrollStudentsDialog from "@/components/batches/enroll-students-dialog";
-import { CourseCell } from "@/components/ui/course-cell";
-import { FactLine } from "@/components/dashboard/fact-line";
-import { TablePager } from "@/components/ui/table-pager";
-import { useClientPagination } from "@/hooks/use-client-pagination";
 import {
   Form,
   FormControl,
@@ -50,8 +42,8 @@ import {
 } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
-import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { cn } from "@/lib/utils";
+import { useEscape } from "@/hooks/use-escape";
 import {
   Dialog,
   DialogContent,
@@ -96,54 +88,38 @@ interface Course {
   isEnrollmentRequired: boolean;
 }
 
-interface Batch {
-  id: number;
-  name: string;
-  courseId: number;
-  courseIds?: number[];
-  studentCount?: number;
-  batchCode: string;
-  trainerId: number;
-  startDate: string;
-  endDate?: string | null;
-  batchTime: string;
-  tenantId: number;
-  createdBy: number;
-  description: string | null;
-  maxStudents: number | null;
-  isActive: boolean;
-}
+const TABS: [string, (b: BatchRow) => boolean][] = [
+  ["All", () => true],
+  ["Active", (b) => b.isActive],
+  ["Inactive", (b) => !b.isActive],
+];
 
 export default function BatchesPage() {
   const [openBatchDialog, setOpenBatchDialog] = useState(false);
-  const [editingBatch, setEditingBatch] = useState<Batch | null>(null);
+  const [editingBatch, setEditingBatch] = useState<BatchRow | null>(null);
   const [openEnrollDialog, setOpenEnrollDialog] = useState(false);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedBatchId, setSelectedBatchId] = useState<number | null>(null);
-  const [batchToDelete, setBatchToDelete] = useState<Batch | null>(null);
+  const [batchToDelete, setBatchToDelete] = useState<BatchRow | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [tab, setTab] = useState(TABS[0]);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const isEditing = Boolean(editingBatch);
 
   const queryClient = useQueryClient();
 
-  // Fetch batches
-  const { data: batches, isLoading: isLoadingBatches } = useQuery<Batch[]>({
-    queryKey: ['/api/batches'],
-    staleTime: 1000 * 60 * 5, // 5 minutes
+  // Under the "/api/batches" key, so everything that refreshes the batches refreshes this too. Students, courses and
+  // progress also change on other pages, so it is read again each time the page opens.
+  const { data: batches, isError, refetch } = useQuery<BatchRow[]>({
+    queryKey: ["/api/batches", "admin"],
+    queryFn: async () => (await apiRequest("GET", "/api/admin/batches")).json(),
+    staleTime: 0,
   });
 
-  // Fetch courses for the dropdown
-  const { data: courses, isLoading: isLoadingCourses } = useQuery<Course[]>({
-    queryKey: ['/api/courses'],
-    staleTime: 1000 * 60 * 5, // 5 minutes
-  });
-
-  // Fetch trainers (admins) for the dropdown
-  const { data: users, isLoading: isLoadingUsers } = useQuery<User[]>({
-    queryKey: ['/api/users'],
-    staleTime: 1000 * 60 * 5, // 5 minutes
-  });
+  // Courses and trainers for the form
+  const { data: courses, isLoading: isLoadingCourses } = useQuery<Course[]>({ queryKey: ["/api/courses"] });
+  const { data: users, isLoading: isLoadingUsers } = useQuery<User[]>({ queryKey: ["/api/users"] });
 
   // Trainers are users with role 'admin'
   const trainers = users?.filter(user => user.role === 'admin' || user.role === 'superadmin') || [];
@@ -181,19 +157,14 @@ export default function BatchesPage() {
 
     if (editingBatch) {
       const startDate = parseBatchDate(editingBatch.startDate) || new Date();
-      const endDate = parseBatchDate(editingBatch.endDate) || startDate;
-      const courseIds =
-        editingBatch.courseIds && editingBatch.courseIds.length > 0
-          ? editingBatch.courseIds
-          : [editingBatch.courseId];
 
       form.reset({
         name: editingBatch.name,
         batchCode: editingBatch.batchCode,
-        courseIds,
+        courseIds: editingBatch.courseIds,
         trainerId: editingBatch.trainerId,
         startDate,
-        endDate,
+        endDate: parseBatchDate(editingBatch.endDate),
         batchTime: editingBatch.batchTime || "09:00 AM",
         description: editingBatch.description || "",
         isActive: editingBatch.isActive,
@@ -220,7 +191,7 @@ export default function BatchesPage() {
         courseId: values.courseIds[0],
         trainerId: values.trainerId,
         startDate: format(values.startDate, "yyyy-MM-dd"),
-        endDate: format(values.endDate, "yyyy-MM-dd"),
+        endDate: values.endDate ? format(values.endDate, "yyyy-MM-dd") : null,
         batchTime: values.batchTime,
         description: values.description || null,
         isActive: values.isActive,
@@ -254,7 +225,7 @@ export default function BatchesPage() {
         courseId: values.courseIds[0],
         trainerId: values.trainerId,
         startDate: format(values.startDate, "yyyy-MM-dd"),
-        endDate: format(values.endDate, "yyyy-MM-dd"),
+        endDate: values.endDate ? format(values.endDate, "yyyy-MM-dd") : null,
         batchTime: values.batchTime,
         description: values.description || null,
         isActive: values.isActive,
@@ -315,12 +286,12 @@ export default function BatchesPage() {
     setOpenBatchDialog(true);
   }
 
-  function handleEditBatch(batch: Batch) {
+  function handleEditBatch(batch: BatchRow) {
     setEditingBatch(batch);
     setOpenBatchDialog(true);
   }
 
-  function handleDeleteBatch(batch: Batch) {
+  function handleDeleteBatch(batch: BatchRow) {
     setBatchToDelete(batch);
     setOpenDeleteDialog(true);
   }
@@ -332,230 +303,88 @@ export default function BatchesPage() {
   }
 
   const selectedBatch = batches?.find((b) => b.id === selectedBatchId);
-  const selectedBatchCourseIds =
-    selectedBatch?.courseIds && selectedBatch.courseIds.length > 0
-      ? selectedBatch.courseIds
-      : selectedBatch
-        ? [selectedBatch.courseId]
-        : [];
-  const selectedBatchCourseTitles = selectedBatchCourseIds
-    .map((id) => courses?.find((c) => c.id === id)?.title)
-    .filter(Boolean)
-    .join(", ");
 
-  // Filter batches based on search term and filters
-  const filteredBatches = batches?.filter((batch) => {
-    const matchesSearch = 
-      batch.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      batch.batchCode.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesStatus = statusFilter === "all" || 
-      (statusFilter === "active" && batch.isActive) ||
-      (statusFilter === "inactive" && !batch.isActive);
-    
-    return matchesSearch && matchesStatus;
-  }) || [];
+  const q = searchTerm.trim().toLowerCase();
+  const rows = (batches ?? [])
+    .filter((b) => tab[1](b) && [b.name, b.batchCode, b.teacher, ...b.courses.map((c) => c.title)].join(" ").toLowerCase().includes(q))
+    .sort(byTime);
+  const open = rows.find((b) => b.id === openId);
 
-  const {
-    page,
-    pageSize,
-    total,
-    pageItems,
-    setPage,
-    setPageSize,
-  } = useClientPagination(filteredBatches, 10);
+  function pick(batch: BatchRow) {
+    setOpenId(batch === open ? null : batch.id);
+  }
+  const close = useCallback(() => {
+    listRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    setOpenId(null);
+  }, []);
+  useEscape(!!open, close);
 
-  const allBatches = batches || [];
-  const activeCount = allBatches.filter((b) => b.isActive).length;
-  const statusOptions: { id: string; label: string; count: number }[] = [
-    { id: "all", label: "All", count: allBatches.length },
-    { id: "active", label: "Active", count: activeCount },
-    { id: "inactive", label: "Inactive", count: allBatches.length - activeCount },
-  ];
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const glassControl = createFormControlGlassClass;
   const glassLabel = createFormLabelGlassClass;
   const glassHint = "text-xs text-ui-dim";
 
   return (
     <DashboardLayout>
-      <div className="dsh res">
-        <header className="res-head page-band">
-          <div>
-            <div className="res-crumb">
-              <MobileMenuButton />
-              <span className="k">Academics / Batches</span>
-            </div>
-            <h1 className="res-title">
-              Batch directory
-            </h1>
-          </div>
-          <div className="uex-tools">
-            <HeaderIconButton label="New batch" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={openCreateBatch} />
-          </div>
-          <FactLine
-            items={[
-              [isLoadingBatches ? "—" : (batches ?? []).filter((batch) => batch.isActive).length, "running now"],
-              [isLoadingBatches ? "—" : (batches ?? []).reduce((sum, batch) => sum + (batch.studentCount ?? 0), 0), "student seats taken"],
-            ]}
-          />
+      <div className="hm">
+        <header className="hm-top co-top">
+          <MobileMenuButton />
+          <h1>Batches</h1>
+          {batches?.length ? (
+            <>
+              <div className="tp-tabs" role="group" aria-label="Which batches">
+                {TABS.map((t) => (
+                  <button key={t[0]} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}>
+                    {t[0]}<span>{batches.filter(t[1]).length}</span>
+                  </button>
+                ))}
+              </div>
+              <label className="tp-find">
+                <Search aria-hidden />
+                <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search batches" />
+              </label>
+            </>
+          ) : null}
+          <button type="button" className="ha-add" aria-label="Add a batch" title="Add a batch" onClick={openCreateBatch}>
+            <Plus strokeWidth={2.4} aria-hidden />
+          </button>
         </header>
 
-        <section className="dsh-card dt-card">
-        <div className="cmt-card-head">
-        <div className="crt-tabs" role="group" aria-label="Filter batches by status">
-          {statusOptions.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={statusFilter === option.id}
-              className={cn(statusFilter === option.id && "on")}
-              onClick={() => {
-                setStatusFilter(option.id);
-                setPage(1);
-              }}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-            <label className="res-search crt-search">
-              <Search strokeWidth={2} aria-hidden />
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setPage(1);
+        {isError && !batches ? (
+          <Card className="hm-note">
+            <h2>The batches did not load</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+          </Card>
+        ) : !batches || rows.length ? (
+          <div className={cn("bt", !open && "shut")} ref={listRef} aria-busy={!batches}>
+            <div className="bt-list">
+              {batches
+                ? rows.map((b, i) => <BatchLine key={b.id} batch={b} order={i * 2} open={b === open} onPick={() => pick(b)} />)
+                : Array.from({ length: 3 }, (_, i) => <div key={i} className="hm-card hm-wait" />)}
+            </div>
+            {open ? (
+              <BatchSide
+                key={open.id}
+                batch={open}
+                order={rows.indexOf(open) * 2 + 1}
+                onClose={close}
+                onEdit={() => handleEditBatch(open)}
+                onStudents={() => {
+                  setSelectedBatchId(open.id);
+                  setOpenEnrollDialog(true);
                 }}
-                placeholder="Search batches..."
-                aria-label="Search batches"
+                onDelete={() => handleDeleteBatch(open)}
               />
-            </label>
-        </div>
-        {isLoadingBatches ? (
-          <div className="res-list">
-            <DashSkeleton />
-            <DashSkeleton />
-          </div>
-        ) : filteredBatches.length === 0 ? (
-          <div className="lib-state res-state">
-            <h2>
-              No batches found
-            </h2>
-            <p className="lib-state-sub">
-              {searchTerm || statusFilter !== "all"
-                ? "No batches match your search or filter."
-                : "Create your first batch to get started."}
-            </p>
-            {!searchTerm && statusFilter === "all" ? (
-              <button type="button" className="dsh-btn lime" onClick={openCreateBatch}>
-                <Plus size={16} strokeWidth={2.4} aria-hidden />
-                Create batch
-              </button>
             ) : null}
           </div>
         ) : (
-          <table className="dt">
-              <thead className="sr-only">
-                <tr>
-                  <th scope="col">Batch</th>
-                  <th scope="col" className="lo">Courses</th>
-                  <th scope="col" className="lo">Trainer</th>
-                  <th scope="col" className="mid">Schedule</th>
-                  <th scope="col" className="lo">Students</th>
-                  <th scope="col" className="mid">Status</th>
-                  <th scope="col" className="act"><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-            {pageItems.map((batch) => {
-              const courseIds =
-                batch.courseIds && batch.courseIds.length > 0 ? batch.courseIds : [batch.courseId];
-              const batchCourses = (courses ?? []).filter((course) => courseIds.includes(course.id));
-              const trainer = trainers?.find((t) => t.id === batch.trainerId);
-              const studentCount = batch.studentCount ?? 0;
-              return (
-                <tr key={batch.id}>
-                  <td>
-                  <Link href={`/admin/batches/${batch.id}`} className="bat-name">
-                    <span className="bat-avatar"><Users size={18} aria-hidden /></span>
-                    <span>
-                      <strong>{batch.name}</strong>
-                      <small>{batch.batchCode}</small>
-                    </span>
-                  </Link>
-                  </td>
-                  <td className="lo">
-                    <CourseCell courses={batchCourses} />
-                  </td>
-                  <td className="lo">
-                    <b className="nw">{trainer ? `${trainer.firstName} ${trainer.lastName}` : "Not set"}</b>
-                    <small>Trainer</small>
-                  </td>
-                  <td className="mid">
-                    <b className="nw">
-                      {format(new Date(batch.startDate), "d MMM yyyy")}
-                      {batch.endDate ? ` → ${format(new Date(batch.endDate), "d MMM")}` : ""}
-                    </b>
-                    <small>
-                      {batch.batchTime}
-                    </small>
-                  </td>
-                  <td className="lo">
-                    <b>{studentCount}</b>
-                    <small>{studentCount === 1 ? "student" : "students"}</small>
-                  </td>
-                  <td className="mid">
-                    <span className={cn("res-chip", batch.isActive ? "lime" : "muted")}>{batch.isActive ? "Active" : "Inactive"}</span>
-                  </td>
-                  <td className="act">
-                    <span>
-                    <ActionTooltip label="View details" className="course-tip">
-                      <Link href={`/admin/batches/${batch.id}`} className="crt-icon" aria-label="View details">
-                        <Eye size={16} aria-hidden />
-                      </Link>
-                    </ActionTooltip>
-                    <ActionTooltip label="Edit batch" className="course-tip">
-                      <button type="button" className="crt-icon" aria-label="Edit batch" onClick={() => handleEditBatch(batch)}>
-                        <Pencil size={16} aria-hidden />
-                      </button>
-                    </ActionTooltip>
-                    <ActionTooltip label="Enroll students" className="course-tip">
-                      <button
-                        type="button"
-                        className="crt-icon"
-                        aria-label="Enroll students"
-                        onClick={() => {
-                          setSelectedBatchId(batch.id);
-                          setOpenEnrollDialog(true);
-                        }}
-                      >
-                        <UserPlus size={16} aria-hidden />
-                      </button>
-                    </ActionTooltip>
-                    <ActionTooltip label="Delete batch" className="course-tip">
-                      <button
-                        type="button"
-                        className="crt-icon danger"
-                        aria-label="Delete batch"
-                        onClick={() => handleDeleteBatch(batch)}
-                      >
-                        <Trash2 size={16} aria-hidden />
-                      </button>
-                    </ActionTooltip>
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-              </tbody>
-          </table>
+          <div className="co">
+            <Card className="co-none">
+              <p>{q ? "No batch matches this search." : batches.length ? "No batches here." : "No batches yet."}</p>
+              {batches.length ? null : <button type="button" className="hm-btn" onClick={openCreateBatch}>Add the first one</button>}
+            </Card>
+          </div>
         )}
-        {!isLoadingBatches ? (
-          <TablePager page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun={total === 1 ? "batch" : "batches"} onPage={setPage} />
-        ) : null}
-        </section>
       </div>
 
       <CreateFormDialog
@@ -739,7 +568,7 @@ export default function BatchesPage() {
                     name={name}
                     render={({ field }) => (
                       <FormItem className="flex flex-col">
-                        <FormLabel className={glassLabel}>{name === "startDate" ? "Start date" : "End date"}</FormLabel>
+                        <FormLabel className={glassLabel}>{name === "startDate" ? "Start date" : "End date (optional)"}</FormLabel>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -815,7 +644,7 @@ export default function BatchesPage() {
         onOpenChange={setOpenEnrollDialog}
         batchId={selectedBatchId}
         batchName={selectedBatch?.name}
-        courseTitle={selectedBatchCourseTitles || undefined}
+        courseTitle={selectedBatch?.courses.map((c) => c.title).join(", ") || undefined}
         students={students}
         tone="glass"
       />

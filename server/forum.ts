@@ -71,6 +71,15 @@ const waiting = and(
   ),
 );
 
+export async function questionsWaiting(tenantId: number) {
+  const [row] = await db
+    .select({ count: count() })
+    .from(forumThreads)
+    .innerJoin(courses, eq(courses.id, forumThreads.courseId))
+    .where(and(eq(courses.tenantId, tenantId), waiting));
+  return row.count;
+}
+
 export function registerForumRoutes(app: Express) {
   app.get("/api/forum", requireUser, wrap(async (req, res) => {
     const mine = await myCourses(req.user!);
@@ -95,12 +104,7 @@ export function registerForumRoutes(app: Express) {
 
   /** Menu badge for teachers. */
   app.get("/api/forum/waiting", requireAdmin, wrap(async (req, res) => {
-    const [row] = await db
-      .select({ count: count() })
-      .from(forumThreads)
-      .innerJoin(courses, eq(courses.id, forumThreads.courseId))
-      .where(and(eq(courses.tenantId, req.user!.tenantId), waiting));
-    res.json(row);
+    res.json({ count: await questionsWaiting(req.user!.tenantId) });
   }));
 
   app.get("/api/forum/:id", requireUser, wrap(async (req, res) => {

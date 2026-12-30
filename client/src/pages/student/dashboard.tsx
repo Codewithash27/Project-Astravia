@@ -5,7 +5,7 @@ import DashboardLayout from "@/components/layout/dashboard-layout";
 import { ExamBoard, sortExams, type Attempt, type Exam } from "@/components/dashboard/exam-board";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { RoadChart } from "@/components/dashboard/road-chart";
-import { AstraCard, Card, ContinueCard, CourseStrip, News, PathCard, plural, QuizCard, StreakCard, type QuizScore } from "@/components/dashboard/student-cards";
+import { AstraCard, Card, ContinueCard, CourseStrip, PathCard, plural, QuizCard, StreakCard, type QuizScore } from "@/components/dashboard/student-cards";
 import { useAuth } from "@/hooks/use-auth";
 import { useNow } from "@/hooks/use-now";
 import { useShop } from "@/hooks/use-shop";
@@ -76,17 +76,15 @@ export default function StudentDashboard() {
   const current = courses[0];
   const progress = useQuery<{ modules: Module[] }>({ queryKey: [`/api/course-progress/${current?.id}`], enabled: !!current });
 
-  const greeting = (
-    <header className="hm-top">
-      <MobileMenuButton />
-      <h1>{getTimeGreeting().text}, {getFirstName(user?.firstName || user?.username || "there")}</h1>
-      <News />
-    </header>
-  );
-  const page = (body: ReactNode) => (
+  const greeting = `${getTimeGreeting(now.getHours()).text}, ${getFirstName(user?.firstName || user?.username || "there")}`;
+  // The greeting stands in the first card; a page without cards has it on top.
+  const page = (body: ReactNode, onTop = false) => (
     <DashboardLayout>
       <div className="hm">
-        {greeting}
+        <header className="hm-top">
+          <MobileMenuButton />
+          {onTop && <h1>{greeting}</h1>}
+        </header>
         {body}
       </div>
     </DashboardLayout>
@@ -100,13 +98,14 @@ export default function StudentDashboard() {
         <p>Check your connection and try again.</p>
         <button type="button" className="hm-btn" onClick={() => needed.forEach((q) => q.isError && q.refetch())}>Try again</button>
       </Card>,
+      true,
     );
   }
   if (needed.some((q) => !q.data)) {
     return page(
       <div className="hm-grid" aria-busy="true" aria-label="Loading">
         {[[3, 2], [1, 4, 3], [4, 2, 2]].map((col, i) => (
-          <div key={i} className="hm-col">{col.map((size, k) => <div key={k} className="hm-card hm-wait" style={{ flex: size }} />)}</div>
+          <div key={i} className="hm-col">{col.map((size, k) => <div key={k} className="hm-card hm-wait" style={{ flex: size }}>{i + k === 0 && <h1>{greeting}</h1>}</div>)}</div>
         ))}
       </div>,
     );
@@ -118,6 +117,7 @@ export default function StudentDashboard() {
         <p>Your lessons, exams and progress show here once you have a course.</p>
         {shop?.courses.length ? <Link href="/student/shop" className="hm-btn">See courses</Link> : null}
       </Card>,
+      true,
     );
   }
 
@@ -196,6 +196,7 @@ export default function StudentDashboard() {
       <div className="hm-col">
         {next ? (
           <ContinueCard
+            greeting={greeting}
             href={lessonHref(next)}
             label={doneCount ? "Continue" : "Start here"}
             title={next.title}
@@ -204,6 +205,7 @@ export default function StudentDashboard() {
           />
         ) : (
           <ContinueCard
+            greeting={greeting}
             href={hasCertificate && current.done ? "/student/certificates" : `/student/my-courses/${current.id}`}
             label={current.done ? "Course finished" : "No open lesson"}
             title={current.title}

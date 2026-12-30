@@ -95,7 +95,6 @@ export default function EnrollStudentsDialog({
       queryClient.invalidateQueries({ queryKey: ["/api/batches"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/user"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/enrollments/counts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/course"] });
       queryClient.invalidateQueries({ queryKey: ["/api/courses"] });
       onSuccess?.();

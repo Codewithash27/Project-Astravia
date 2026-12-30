@@ -1,28 +1,25 @@
-import { useState, useEffect, useRef, useMemo } from "react";
-import { HeaderIconButton } from "@/components/ui/header-icon-button";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { AssignCoursesDialog } from "@/components/students/assign-courses-dialog";
-import { CourseCell } from "@/components/ui/course-cell";
-import { FactLine } from "@/components/dashboard/fact-line";
-import { TablePager } from "@/components/ui/table-pager";
-import { DashSkeleton } from "@/components/dashboard/DashboardShell";
-import { getProfilePhotoSrc } from "@/lib/profile-photo";
-import { Link } from "wouter";
-import { Search } from "lucide-react";
+import { Card } from "@/components/dashboard/student-cards";
+import { nameOf, StudentSide, StudentTable, type StudentRow } from "@/components/students/student-table";
+import { useEscape } from "@/hooks/use-escape";
+import { wantsNew } from "@/lib/wants-new";
+import { useLocation } from "wouter";
 
 import { Input } from "@/components/ui/input";
 import {
   Eye,
   EyeOff,
   Plus,
+  Search,
   Trash2,
   UserPlus,
   AlertTriangle,
   Loader2,
-  BookOpen,
 } from "lucide-react";
 import {
   Dialog,
@@ -31,7 +28,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useClientPagination } from "@/hooks/use-client-pagination";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -63,18 +59,14 @@ import {
   type CreateStudentFormValues,
 } from "@/lib/form-schemas";
 import { cn } from "@/lib/utils";
-import { ActionTooltip } from "@/components/ui/action-tooltip";
 
-type ProgressTab = "all" | "learning" | "completed" | "none";
-
-const STUDENT_TABS: { id: ProgressTab; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "learning", label: "Learning" },
-  { id: "completed", label: "Completed" },
-  { id: "none", label: "Not enrolled" },
+const TABS: { label: string; has: (s: StudentRow) => boolean }[] = [
+  { label: "All", has: () => true },
+  { label: "Learning", has: (s) => s.courses.some((c) => c.progress < 100) },
+  { label: "Finished", has: (s) => s.courses.length > 0 && s.courses.every((c) => c.progress >= 100) },
+  { label: "No course", has: (s) => s.courses.length === 0 },
 ];
-
-const STUDENTS_PAGE_SIZE = 10;
+const STUDENTS_KEY = "/api/admin/students";
 
 const studentFormDefaults: CreateStudentFormValues = {
   firstName: "",
@@ -92,14 +84,17 @@ const studentFormDefaults: CreateStudentFormValues = {
 
 export default function AdminStudents() {
   const [searchTerm, setSearchTerm] = useState("");
-  const [progressTab, setProgressTab] = useState<ProgressTab>("all");
+  const [tab, setTab] = useState(TABS[0]);
   const [selectedStudentId, setSelectedStudentId] = useState<number | null>(null);
+  const [pickedId, setPickedId] = useState<number | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [, navigate] = useLocation();
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
   const [initialEnrolledIds, setInitialEnrolledIds] = useState<number[]>([]);
   const [batchLockedCourseIds, setBatchLockedCourseIds] = useState<number[]>([]);
   const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(wantsNew);
   const [showPassword, setShowPassword] = useState(false);
   const assignSelectionReady = useRef(false);
   const { toast } = useToast();
@@ -109,56 +104,11 @@ export default function AdminStudents() {
     defaultValues: studentFormDefaults,
   });
   
-  // Fetch students (users with role "student")
-  const { data: allUsers = [], isLoading } = useQuery({
-    queryKey: ["/api/users"],
-  });
+  const { data: students, isError, refetch } = useQuery<StudentRow[]>({ queryKey: [STUDENTS_KEY], staleTime: 0 });
   
   // Fetch courses for assign checkbox list
   const { data: courses = [] as any[] } = useQuery<any[]>({
     queryKey: ["/api/courses"],
-  });
-
-  const courseIdsKey = courses.map((c) => c.id).join(",");
-
-  const { data: enrollmentStatsByUser = {}, isSuccess: enrollmentStatsReady } = useQuery<
-    Record<number, { courseIds: number[]; avgProgress: number }>
-  >({
-    queryKey: ["/api/enrollments/student-courses", courseIdsKey],
-    enabled: courses.length > 0,
-    queryFn: async () => {
-      const acc: Record<number, { courseIds: number[]; progresses: number[] }> = {};
-      await Promise.all(
-        courses.map(async (course) => {
-          try {
-            const res = await apiRequest("GET", `/api/enrollments/course/${course.id}`);
-            const list = await res.json();
-            if (!Array.isArray(list)) return;
-            for (const row of list) {
-              const userId = Number(row.userId);
-              if (!Number.isFinite(userId)) continue;
-              if (!acc[userId]) acc[userId] = { courseIds: [], progresses: [] };
-              acc[userId].courseIds.push(course.id);
-              const p = Number(row.progress);
-              if (Number.isFinite(p)) acc[userId].progresses.push(p);
-            }
-          } catch {
-            /* ignore per-course */
-          }
-        })
-      );
-      return Object.fromEntries(
-        Object.entries(acc).map(([id, v]) => [
-          Number(id),
-          {
-            courseIds: v.courseIds,
-            avgProgress: v.progresses.length
-              ? Math.round(v.progresses.reduce((s, n) => s + n, 0) / v.progresses.length)
-              : 0,
-          },
-        ])
-      );
-    },
   });
 
   const { data: studentEnrollments = [], isLoading: isLoadingEnrollments } = useQuery<any[]>({
@@ -210,6 +160,7 @@ export default function AdminStudents() {
       studentForm.reset(studentFormDefaults);
       setShowPassword(false);
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: [STUDENTS_KEY] });
     },
     onError: (error: any) => {
       toast({
@@ -248,11 +199,10 @@ export default function AdminStudents() {
       setInitialEnrolledIds([]);
       assignSelectionReady.current = false;
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: [STUDENTS_KEY] });
       queryClient.invalidateQueries({ queryKey: ["/api/courses"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments"] });
       queryClient.invalidateQueries({ queryKey: ["/api/enrollments/user"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/enrollments/counts"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/enrollments/student-courses"] });
     },
     onError: (error: any) => {
       toast({
@@ -295,6 +245,7 @@ export default function AdminStudents() {
       });
       setIsDeleteDialogOpen(false);
       queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: [STUDENTS_KEY] });
     },
     onError: (error: any) => {
       toast({
@@ -377,198 +328,76 @@ export default function AdminStudents() {
     setIsDeleteDialogOpen(true);
   };
   
-  // Filter only students — newest enrolled first (higher id = more recent)
-  const students = (allUsers as any[])
-    .filter((user) => user.role === "student")
-    .sort((a, b) => b.id - a.id);
-  
-  const tabOf = (id: number): ProgressTab => {
-    const stats = enrollmentStatsByUser[id];
-    if (!stats) return "none";
-    return stats.avgProgress >= 100 ? "completed" : "learning";
-  };
-  const countIn = (tab: ProgressTab) => students.filter((student: any) => tabOf(student.id) === tab).length;
-
-  const filteredStudents = students.filter((student: any) => {
-    const q = searchTerm.toLowerCase();
-    if (progressTab !== "all" && tabOf(student.id) !== progressTab) return false;
-    return (
-      student.firstName.toLowerCase().includes(q) ||
-      student.lastName.toLowerCase().includes(q) ||
-      student.email.toLowerCase().includes(q) ||
-      student.username.toLowerCase().includes(q)
-    );
-  });
-
-  const selectedStudent = useMemo(
-    () => students.find((s: any) => s.id === selectedStudentId) ?? null,
-    [students, selectedStudentId]
+  const q = searchTerm.trim().toLowerCase();
+  const rows = (students ?? []).filter(
+    (s) => tab.has(s) && [nameOf(s), s.email, s.username, s.mobile, ...s.courses.map((c) => c.title)].some((text) => text.toLowerCase().includes(q)),
   );
+  const picked = rows.find((s) => s.id === pickedId);
+  const selectedStudent = students?.find((s) => s.id === selectedStudentId) ?? null;
+  const studentLabel = selectedStudent ? nameOf(selectedStudent) : "this student";
 
-  const {
-    page,
-    total,
-    pageCount,
-    pageItems,
-    setPage,
-  } = useClientPagination(filteredStudents, STUDENTS_PAGE_SIZE);
-
-  useEffect(() => {
-    setPage(1);
-  }, [searchTerm, progressTab, setPage]);
-
-  const studentLabel = selectedStudent
-    ? `${selectedStudent.firstName} ${selectedStudent.lastName}`
-    : "this student";
+  /** The details open beside the table; on a phone, where the table is a list, on the student's own page. */
+  const pick = (s: StudentRow) => {
+    if (!gridRef.current?.querySelector("th")?.offsetParent) return navigate(`/admin/students/${s.id}`);
+    setPickedId(s === picked ? null : s.id);
+  };
+  const close = useCallback(() => {
+    gridRef.current?.querySelector<HTMLElement>('tr.on button')?.focus({ preventScroll: true });
+    setPickedId(null);
+  }, []);
+  useEscape(!!picked, close);
 
   return (
     <DashboardLayout>
-      <div className="dsh res">
-        <header className="res-head page-band">
-          <div>
-            <div className="res-crumb">
-              <MobileMenuButton />
-              <span className="k">People / Students</span>
-            </div>
-            <h1 className="res-title">Students</h1>
-          </div>
-          <div className="uex-tools">
-            <HeaderIconButton
-              label="Add student"
-              icon={<Plus strokeWidth={2.4} aria-hidden />}
-              onClick={openAddDialog}
-            />
-          </div>
-          <FactLine
-            items={[
-              [isLoading ? "—" : students.filter((student: any) => (student.status || "active") === "active").length, "active"],
-              [enrollmentStatsReady ? countIn("learning") : "—", "learning now"],
-              [enrollmentStatsReady ? countIn("completed") : "—", "finished their courses"],
-            ]}
-          />
+      <div className="hm">
+        <header className="hm-top co-top">
+          <MobileMenuButton />
+          <h1>Students</h1>
+          {students?.length ? (
+            <>
+              <div className="tp-tabs" role="group" aria-label="Which students">
+                {TABS.map((t) => (
+                  <button key={t.label} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}>
+                    {t.label}<span>{students.filter(t.has).length}</span>
+                  </button>
+                ))}
+              </div>
+              <label className="tp-find">
+                <Search aria-hidden />
+                <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search students" />
+              </label>
+            </>
+          ) : null}
+          <button type="button" className="ha-add" aria-label="Add a student" title="Add a student" onClick={openAddDialog}>
+            <Plus strokeWidth={2.4} aria-hidden />
+          </button>
         </header>
 
-        <section className="dsh-card dt-card">
-          <div className="cmt-card-head">
-            <div className="crt-tabs" role="group" aria-label="Filter students by progress">
-              {STUDENT_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={progressTab === tab.id}
-                  className={cn(progressTab === tab.id && "on")}
-                  onClick={() => setProgressTab(tab.id)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-            <label className="res-search crt-search">
-              <Search strokeWidth={2} aria-hidden />
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search students..."
-                aria-label="Search students"
-              />
-            </label>
+        {isError && !students ? (
+          <Card className="hm-note">
+            <h2>The students did not load</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+          </Card>
+        ) : (
+          <div className={cn("tp-grid", !picked && "alone")} ref={gridRef} aria-busy={!students}>
+            <Card className={cn("tp-card", !students && "hm-wait")}>
+              {students ? (
+                <>
+                  {rows.length ? (
+                    <StudentTable key={`${tab.label}|${q}`} rows={rows} selected={picked} onPick={pick} onCourses={openAssignDialog} onDelete={openDeleteDialog} />
+                  ) : (
+                    <div className="tp-none">
+                      <p>{q ? "No student matches this search." : students.length ? "No students here." : "No students yet."}</p>
+                      {students.length ? null : <button type="button" className="hm-btn" onClick={openAddDialog}>Add the first one</button>}
+                    </div>
+                  )}
+                </>
+              ) : null}
+            </Card>
+            {picked ? <StudentSide student={picked} onClose={close} onCourses={() => openAssignDialog(picked)} onDelete={() => openDeleteDialog(picked)} /> : null}
           </div>
-          {isLoading ? (
-            <div className="res-list">
-              <DashSkeleton />
-              <DashSkeleton />
-            </div>
-          ) : filteredStudents.length === 0 ? (
-            <div className="lib-state">
-              <h2>No students found</h2>
-              <p className="lib-state-sub">
-                {searchTerm || progressTab !== "all" ? "No students match your search or filter." : "Add your first student to get started."}
-              </p>
-            </div>
-          ) : (
-            <table className="dt">
-              <thead className="sr-only">
-                <tr>
-                  <th scope="col">Student</th>
-                  <th scope="col" className="lo">Courses</th>
-                  <th scope="col" className="mid">Progress</th>
-                  <th scope="col" className="mid">Status</th>
-                  <th scope="col" className="act"><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageItems.map((student: any) => {
-                  const stats = enrollmentStatsByUser[student.id];
-                  const fullName = `${student.firstName} ${student.lastName}`.trim();
-                  const photo = getProfilePhotoSrc(student.profilePhoto);
-                  const progress = Math.min(100, Math.max(0, Math.round(stats?.avgProgress ?? 0)));
-                  const status = student.status || "active";
-                  return (
-                    <tr key={student.id}>
-                      <td>
-                        <Link href={`/admin/students/${student.id}`} className="bat-name">
-                          <span className="bat-avatar">
-                            {photo ? <img src={photo} alt="" /> : `${student.firstName?.[0] ?? ""}${student.lastName?.[0] ?? ""}`.toUpperCase()}
-                          </span>
-                          <span>
-                            <strong>{fullName}</strong>
-                            <small>
-                              <span className="dt-mail">{student.email}</span>
-                              {stats ? <span className="dt-sm">{progress}% done</span> : null}
-                            </small>
-                          </span>
-                        </Link>
-                      </td>
-                      <td className="lo">
-                        {enrollmentStatsReady ? (
-                          <CourseCell courses={courses.filter((course) => stats?.courseIds.includes(course.id))} />
-                        ) : null}
-                      </td>
-                      <td className="mid prog">
-                        {stats ? (
-                          <>
-                            <b>{progress}% done</b>
-                            <span className="rpt-track"><i style={{ width: `${progress}%` }} /></span>
-                          </>
-                        ) : (
-                          <b className="dim">–</b>
-                        )}
-                      </td>
-                      <td className="mid">
-                        <span className={cn("res-chip", status === "active" ? "lime" : status === "pending" ? "amber" : "muted")}>{status}</span>
-                      </td>
-                      <td className="act">
-                        <span>
-                          <ActionTooltip label="View profile" className="course-tip">
-                            <Link href={`/admin/students/${student.id}`} className="crt-icon" aria-label={`View profile for ${fullName}`}>
-                              <Eye size={16} aria-hidden />
-                            </Link>
-                          </ActionTooltip>
-                          <ActionTooltip label="Assign course" className="course-tip">
-                            <button type="button" className="crt-icon" aria-label={`Assign course to ${fullName}`} onClick={() => openAssignDialog(student)}>
-                              <BookOpen size={16} aria-hidden />
-                            </button>
-                          </ActionTooltip>
-                          <ActionTooltip label="Delete student" className="course-tip">
-                            <button type="button" className="crt-icon danger" aria-label={`Delete ${fullName}`} onClick={() => openDeleteDialog(student)}>
-                              <Trash2 size={16} aria-hidden />
-                            </button>
-                          </ActionTooltip>
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-          {!isLoading ? (
-            <TablePager page={page} pageCount={pageCount} pageSize={STUDENTS_PAGE_SIZE} total={total} noun={total === 1 ? "student" : "students"} onPage={setPage} />
-          ) : null}
-        </section>
-
-        {/* TODO: <StudentProfileDrawer open={!!selectedStudentId} student={selectedStudent} /> */}
+        )}
       </div>
 
       {/* Add Student Dialog */}

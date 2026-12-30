@@ -21,7 +21,7 @@ import {
 import { grantAccess, revokeAccess } from "./access";
 import { recountProgress } from "./module-access";
 import { db } from "./db";
-import { eq, asc, desc, sql, and, inArray } from "drizzle-orm";
+import { eq, asc, desc, sql, and, inArray, min } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
 import { pool } from "./db";
@@ -111,7 +111,7 @@ export interface IStorage {
   /** Removes attempts so listed students can start the exam again (admin retake). */
   resetExamAttemptsForUsers(examId: number, userIds: number[]): Promise<number>;
   getAllExamAttemptsForAdmin(tenantId: number): Promise<any[]>;
-  countAttemptsToGrade(tenantId: number): Promise<number>;
+  attemptsToGrade(tenantId: number): Promise<{ count: number; oldest: Date | null }>;
   gradeExamAttempt(attemptId: number, grade: { feedback: string; score: number; maxScore: number }, tenantId: number): Promise<ExamAttempt>;
   getStudentExamResults(userId: number): Promise<any[]>;
   
@@ -688,8 +688,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   /** Same rule as isPendingManualReview in shared/grading.ts: submitted, not MCQ, not reviewed yet. */
-  async countAttemptsToGrade(tenantId: number): Promise<number> {
-    const [row] = await db.select({ count: sql<number>`count(*)::int` })
+  async attemptsToGrade(tenantId: number): Promise<{ count: number; oldest: Date | null }> {
+    const [row] = await db.select({ count: sql<number>`count(*)::int`, oldest: min(examAttempts.completedAt) })
       .from(examAttempts)
       .innerJoin(users, eq(examAttempts.userId, users.id))
       .innerJoin(exams, eq(examAttempts.examId, exams.id))
@@ -700,7 +700,7 @@ export class DatabaseStorage implements IStorage {
         sql`${examAttempts.reviewedAt} is null`,
         sql`${exams.examType} is distinct from 'mcq'`
       ));
-    return row?.count ?? 0;
+    return row;
   }
 
   async getAllExamAttemptsForAdmin(tenantId: number): Promise<any[]> {
@@ -1403,7 +1403,7 @@ export class MemStorage implements IStorage {
     throw new Error("MemStorage is no longer used. Please use DatabaseStorage instead.");
   }
 
-  async countAttemptsToGrade(tenantId: number): Promise<number> {
+  async attemptsToGrade(tenantId: number): Promise<{ count: number; oldest: Date | null }> {
     throw new Error("MemStorage is no longer used. Please use DatabaseStorage instead.");
   }
 

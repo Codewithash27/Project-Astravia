@@ -192,7 +192,6 @@ export default function StudentUpcomingExams() {
                   <Menu strokeWidth={2} />
                 </button>
               )}
-              <span className="k">Learning / Exams</span>
             </div>
             <h1 className="res-title">
               Upcoming exams

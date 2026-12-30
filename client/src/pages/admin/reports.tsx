@@ -423,7 +423,6 @@ export default function AdminReports() {
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
-              <span className="k">Insights / Reports</span>
             </div>
             <h1 className="res-title">
               Reports &amp; analytics

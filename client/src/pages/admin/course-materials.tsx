@@ -185,7 +185,6 @@ export default function AdminCourseMaterials() {
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
-              <span className="k">Academics / Course materials</span>
             </div>
             <h1 className="res-title">
               Course materials

@@ -333,7 +333,7 @@ export default function StudentStudyPlan() {
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <PageHead crumb="Learning / Study plan" title="Study plan" />
+        <PageHead title="Study plan" />
         {isError && !courses ? (
           <LoadFailed what="your study plan" retry={() => refetch()} />
         ) : !rows ? (

@@ -1,13 +1,14 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Check, Play, X } from "lucide-react";
+import { ArrowUpRight, Bell, Check, Play } from "lucide-react";
 import robot from "@/assets/copilot/robot.webp";
 import fullStack from "@/assets/courses/full-stack.webp";
 import dataAnalyst from "@/assets/courses/data-analyst.webp";
 import genAi from "@/assets/courses/gen-ai.webp";
 import systemDesign from "@/assets/courses/system-design.webp";
 import { Person } from "@/components/dashboard/person";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCopilot } from "@/hooks/use-copilot";
 import { UNREAD_KEY } from "@/hooks/use-unread";
 import { getCourseThumbnailSrc } from "@/lib/course-thumbnail";
@@ -35,7 +36,7 @@ export function Card({ className, children, label }: { className?: string; child
 
 type Note = { id: number; kind: string; title: string; body: string; readAt: string | null; from: { name: string; photo: string | null } | null };
 
-/** The newest announcement the student has not read. Closing it marks it as read; it stays in Notifications. */
+/** The newest announcement the student has not read, behind a bell. Marked as read, it stays in Notifications. */
 export function News() {
   const client = useQueryClient();
   const { data: notes } = useQuery<Note[]>({ queryKey: ["/api/notifications"] });
@@ -49,40 +50,54 @@ export function News() {
   const note = notes?.find((n) => n.kind === "announcement" && !n.readAt);
   if (!note || (read.variables === note.id && !read.isError)) return null;
   return (
-    <div className="hm-card hm-news">
-      <Person name={note.from?.name || "Announcement"} photo={note.from?.photo} teacher />
-      <Link href="/student/notifications">
-        <b>{note.title}</b>
-        <small>{note.body}</small>
-      </Link>
-      <button type="button" aria-label="Mark as read" title="Mark as read" onClick={() => read.mutate(note.id)}>
-        <X aria-hidden />
-      </button>
-    </div>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="hm-bell" aria-label={`New announcement: ${note.title}`} title="New announcement"><Bell aria-hidden /></button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={10} collisionPadding={16} className="dsh-menu hm-news">
+        <Person name={note.from?.name || "Announcement"} photo={note.from?.photo} teacher />
+        <div>
+          <b>{note.title}</b>
+          <p>{note.body}</p>
+          <button type="button" onClick={() => read.mutate(note.id)}>Mark as read</button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
 // ---------------------------------------------------------------- Continue
 
-export function ContinueCard({ href, label, title, lines, cover }: { href: string; label: string; title: string; lines: string[]; cover?: string | null }) {
+/** The 3D picture of a course, else its own cover, else nothing. */
+export function CourseArt({ cover }: { cover?: string | null }) {
   const art = ART[cover?.split("/").pop()?.replace(/\.\w+$/, "") ?? ""];
   const photo = art ? null : getCourseThumbnailSrc(cover);
+  return art ? <img src={art} alt="" /> : photo ? <img className="photo" src={photo} alt="" onError={(e) => (e.currentTarget.hidden = true)} /> : null;
+}
+
+export function ContinueCard({ greeting, href, label, title, lines, cover }: { greeting: string; href: string; label: string; title: string; lines: string[]; cover?: string | null }) {
   return (
-    <Link href={href} className="hm-card hm-go">
-      <small>{label}</small>
-      <h2>{title}</h2>
-      <span className="hm-art">{art ? <img src={art} alt="" /> : photo ? <img className="photo" src={photo} alt="" onError={(e) => (e.currentTarget.hidden = true)} /> : null}</span>
-      <footer>
-        <span>
-          {lines.map((line) => (
-            <span key={line}>{line}</span>
-          ))}
-        </span>
-        <span className="hm-round">
-          <ArrowUpRight strokeWidth={2.2} aria-hidden />
-        </span>
-      </footer>
-    </Link>
+    <div className="hm-card hm-go">
+      <header>
+        <h1>{greeting}</h1>
+        <News />
+      </header>
+      <Link href={href}>
+        <small>{label}</small>
+        <h2>{title}</h2>
+        <span className="hm-art"><CourseArt cover={cover} /></span>
+        <footer>
+          <span>
+            {lines.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </span>
+          <span className="hm-round">
+            <ArrowUpRight strokeWidth={2.2} aria-hidden />
+          </span>
+        </footer>
+      </Link>
+    </div>
   );
 }
 
@@ -161,7 +176,7 @@ export function StreakCard({ studied, examDays, now }: { studied: Set<string>; e
           const is = state(key);
           return (
             <li key={name} className={cn(is, key === today && "now")}>
-              <b>{is === "did" ? <Check strokeWidth={3} aria-hidden /> : null}</b>
+              <b>{is === "did" ? <Check strokeWidth={3} aria-hidden /> : <span aria-hidden>{addDays(monday, i).getDate()}</span>}</b>
               {key === today ? "Today" : name}
               {spoken[is] ? <span className="sr-only">, {spoken[is]}</span> : null}
             </li>

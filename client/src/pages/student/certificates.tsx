@@ -61,7 +61,6 @@ export default function StudentCertificates() {
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
-              <span className="k">Learning / Certificates</span>
             </div>
             <h1 className="res-title">
               My certificates

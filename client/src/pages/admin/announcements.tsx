@@ -14,6 +14,7 @@ import { TablePager } from "@/components/ui/table-pager";
 import { useClientPagination } from "@/hooks/use-client-pagination";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { wantsNew } from "@/lib/wants-new";
 import { cn } from "@/lib/utils";
 import { when } from "@/lib/when";
 
@@ -170,7 +171,7 @@ function Details({ item: a, onClose }: { item: Announcement; onClose: () => void
 
 export default function AdminAnnouncements() {
   const { data: list, isError, refetch } = useQuery<Announcement[]>({ queryKey: [KEY], staleTime: 0 });
-  const [writing, setWriting] = useState(false);
+  const [writing, setWriting] = useState(wantsNew);
   const [viewing, setViewing] = useState<Announcement | null>(null);
   const [removing, setRemoving] = useState<Announcement | null>(null);
   const [tab, setTab] = useState<Audience | "any">("any");
@@ -194,7 +195,7 @@ export default function AdminAnnouncements() {
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <PageHead crumb="Admin" title="Announcements">
+        <PageHead title="Announcements">
           <div className="uex-tools">
             <HeaderIconButton label="New announcement" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={() => setWriting(true)} />
           </div>

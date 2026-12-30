@@ -2,13 +2,12 @@ import type { ReactNode } from "react";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 
 /** Title row shared by the plain dark pages. */
-export function PageHead({ crumb, title, children }: { crumb: string; title: string; children?: ReactNode }) {
+export function PageHead({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <header className="res-head page-band">
       <div>
         <div className="res-crumb">
           <MobileMenuButton />
-          <span className="k">{crumb}</span>
         </div>
         <h1 className="res-title">{title}</h1>
       </div>

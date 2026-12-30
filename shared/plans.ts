@@ -36,6 +36,12 @@ export const limitPlan = (features: Iterable<CourseFeature>): PlanId => {
   return list.includes("ai") ? "premium" : list.length ? "plus" : "basic";
 };
 
+/** The biggest plan whose features someone has in every course; the assistant's top limit counts from one course on. */
+export const planOf = (courses: Set<CourseFeature>[]) =>
+  [...plans]
+    .reverse()
+    .find((p) => courses.length > 0 && p.features.every((f) => (f === "ai" ? courses.some((set) => set.has(f)) : courses.every((set) => set.has(f)))));
+
 /** Saved lists use null for "everything", so a feature added later opens too. */
 export type SavedFeatures = CourseFeature[] | null;
 

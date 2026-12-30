@@ -109,7 +109,7 @@ export default function Discussions() {
   return (
     <DashboardLayout>
       <div className="dsh res">
-        <PageHead crumb={staff ? "Admin" : "Student"} title="Discussions">
+        <PageHead title="Discussions">
           {data?.courses.length ? (
             <HeaderIconButton label="Ask a question" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={() => setAsking(true)} />
           ) : null}

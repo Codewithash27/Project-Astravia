@@ -149,7 +149,6 @@ export default function AdminCertificates() {
           <div>
             <div className="res-crumb">
               <MobileMenuButton />
-              <span className="k">Academics / Certificates</span>
             </div>
             <h1 className="res-title">
               Course certificates

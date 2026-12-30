@@ -282,7 +282,6 @@ export default function StudentResults() {
                   <Menu strokeWidth={2} />
                 </button>
               )}
-              <span className="k">Learning / Results</span>
             </div>
             <h1 className="res-title">
               Results &amp; progress
