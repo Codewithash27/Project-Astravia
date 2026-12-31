@@ -1,193 +1,232 @@
-import { useState } from "react";
-import DashboardLayout from "@/components/layout/dashboard-layout";
-import { PageHeader } from "@/components/courses/library/page-header";
-import { FilterPills, type LibraryFilter } from "@/components/courses/library/filter-pills";
-import { CourseCard } from "@/components/courses/library/course-card";
+import { useRef, useState } from "react";
+import { BookOpen, ClipboardList, Lock, Play, Plus, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { RefreshCw } from "lucide-react";
+import DashboardLayout from "@/components/layout/dashboard-layout";
+import { CourseCover, courseTone } from "@/components/courses/course-cover";
+import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
+import { Card } from "@/components/dashboard/student-cards";
+import { Segments } from "@/components/students/student-table";
+import { useShop } from "@/hooks/use-shop";
 import { useStudentFeatures } from "@/hooks/use-student-features";
-import { getCourseThumbnailSrc } from "@/lib/course-thumbnail";
+import { cn } from "@/lib/utils";
 
+type Course = { id: number; title: string; thumbnail: string | null; description?: string | null; difficulty?: string | null };
+type Enrollment = { courseId: number; progress: number | null; completedAt: string | null };
+type Lesson = { id: number; title: string; contentType: string; duration: number | null; completed: boolean };
+type Module = { id: number; title: string; locked: boolean; lessons: Lesson[] };
+/** GET /api/course-progress/:id */
+type Progress = { modules: Module[] };
 /** Time-limited access from a paid package (GET /api/checkout/my-access). */
-type CourseAccess = {
-  courseId: number;
-  courseTitle: string;
-  accessExpiresAt: string;
-  expired: boolean;
-  renewSlug: string | null;
-};
+type Access = { courseId: number; courseTitle: string; accessExpiresAt: string; expired: boolean; renewSlug: string | null };
 
 const DAY = 86_400_000;
-const fmtDay = (d: string) =>
-  new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+const day = (d: string) => {
+  const date = new Date(d);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+};
+const isQuiz = (l: Lesson) => l.contentType?.toLowerCase() === "quiz";
 
-function accessText(a?: CourseAccess) {
+function openText(a?: Access) {
   if (!a || a.expired) return null;
-  const daysLeft = Math.floor((new Date(a.accessExpiresAt).getTime() - Date.now()) / DAY);
-  if (daysLeft <= 7) return `Access ends ${daysLeft < 1 ? "today" : daysLeft === 1 ? "in 1 day" : `in ${daysLeft} days`}`;
-  return `Access until ${fmtDay(a.accessExpiresAt)}`;
+  const left = Math.floor((new Date(a.accessExpiresAt).getTime() - Date.now()) / DAY);
+  if (left < 1) return "Access ends today";
+  if (left <= 7) return left === 1 ? "Access ends tomorrow" : `Access ends in ${left} days`;
+  return `Open until ${day(a.accessExpiresAt)}`;
 }
 
+type Row = { course: Course; pct: number; finishedOn: string | null; until: string | null };
+
+/** What is left in the open modules, in the order to do it: lessons first, quizzes last. */
+const leftIn = (modules: Module[]) => {
+  const left = modules.filter((m) => !m.locked).flatMap((module) => module.lessons.filter((l) => !l.completed).map((lesson) => ({ module, lesson })));
+  return [...left.filter((x) => !isQuiz(x.lesson)), ...left.filter((x) => isQuiz(x.lesson))];
+};
+
+const plain = (html: string) => new DOMParser().parseFromString(html.replace(/<\/(p|li|h\d)>|<br\s*\/?>/gi, " $&"), "text/html").body.textContent!.replace(/\s+/g, " ").trim();
+
+const LessonIcon = ({ lesson }: { lesson: Lesson }) => {
+  const kind = lesson.contentType?.toLowerCase();
+  return kind === "video" ? <Play /> : kind === "quiz" ? <ClipboardList /> : <BookOpen />;
+};
+
+/** Everything about the chosen course, the way the admin sees it, with what to do next in place of the students. */
+function Side({ row, modules, failed, certificate }: { row: Row; modules?: Module[]; failed: boolean; certificate: boolean }) {
+  const { course, pct } = row;
+  const home = `/student/my-courses/${course.id}`;
+  const finished = pct >= 100;
+  const left = !finished && modules ? leftIn(modules) : [];
+  const to = (x: { module: Module; lesson: Lesson }) => `${home}?module=${x.module.id}&lesson=${x.lesson.id}`;
+  const about = plain(course.description ?? "");
+  return (
+    <>
+      <div className={cn("hm-card co-id", `k${courseTone(course)}`)}>
+        <h2>{course.title}</h2>
+        {about ? <p className="co-about">{about}</p> : null}
+        <div className="co-act">
+          <Link href={left[0] ? to(left[0]) : home} className="tp-open">{left[0] ? (pct > 0 ? "Continue" : "Start") : "Open course"}</Link>
+          {finished && certificate ? <Link href="/student/certificates" className="tp-open">Certificate</Link> : null}
+        </div>
+      </div>
+      <Card className="co-b" label="Modules and lessons">
+        <header><h2>Modules</h2></header>
+        {modules?.length ? (
+          <ul>
+            {modules.map((m) => {
+              const done = m.lessons.length ? Math.round((m.lessons.filter((l) => l.completed).length / m.lessons.length) * 100) : 0;
+              return (
+                <li key={m.id}>
+                  <p><span>{m.title}</span>{m.locked ? <span className="mc-lock" title="Ask your teacher to open it"><Lock aria-hidden /> Locked</span> : <span>{done}%</span>}</p>
+                  <Segments percent={done} parts={20} />
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p role={failed ? "alert" : undefined}>{modules ? "No modules yet" : failed ? "The modules did not load. You can still open the course." : "Loading"}</p>
+        )}
+        {left.length ? (
+          <>
+            <header><h2>Up next</h2></header>
+            <ul className="mc-next">
+              {left.slice(0, 3).map((x) => (
+                <li key={x.lesson.id}>
+                  <Link href={to(x)} title={x.lesson.title}>
+                    <i aria-hidden><LessonIcon lesson={x.lesson} /></i>
+                    <span>{x.lesson.title}</span>
+                    {x.lesson.duration ? <small>{x.lesson.duration} min</small> : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </Card>
+    </>
+  );
+}
+
+/** Under the cover, the same on every tile. */
+const Words = ({ title, small, end }: { title: string; small: string; end: string }) => (
+  <span className="co-t">
+    <b title={title}>{title}</b>
+    <span className="co-f"><span>{small}</span><span>{end}</span></span>
+  </span>
+);
+
+const TABS = [["all", "All"], ["now", "In progress"], ["done", "Finished"]] as const;
+
 export default function StudentMyCourses() {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>("all");
+  const all = useQuery<Course[]>({ queryKey: ["/api/courses"] });
+  const mine = useQuery<Enrollment[]>({ queryKey: ["/api/enrollments/user"] });
+  const { data: access = [] } = useQuery<Access[]>({ queryKey: ["/api/checkout/my-access"] });
+  const { data: shop } = useShop();
+  const { lacks } = useStudentFeatures();
 
-  const {
-    data: allCourses = [],
-    isLoading: isLoadingCourses,
-    isError: coursesError,
-    refetch: refetchCourses,
-  } = useQuery<any[]>({
-    queryKey: ["/api/courses"],
-  });
+  const percent = (e: Enrollment) => Math.min(100, Math.max(0, Math.round(Number(e.progress) || 0)));
+  // What is under way comes first, finished courses last.
+  const rows: Row[] = (mine.data ?? [])
+    .flatMap((e) => {
+      const course = all.data?.find((c) => c.id === e.courseId);
+      return course ? [{ course, pct: percent(e), finishedOn: e.completedAt, until: openText(access.find((a) => a.courseId === course.id)) }] : [];
+    })
+    .sort((a, b) => Number(a.pct === 100) - Number(b.pct === 100) || b.pct - a.pct);
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("all");
+  const [find, setFind] = useState("");
+  const side = useRef<HTMLElement>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const row = rows.find((r) => r.course.id === picked) ?? rows[0];
+  const progress = useQuery<Progress>({ queryKey: [`/api/course-progress/${row?.course.id}`], enabled: !!row });
+  const modules = progress.data?.modules;
 
-  const { data: enrollments = [], isLoading: isLoadingEnrollments } = useQuery<any[]>({
-    queryKey: ["/api/enrollments/user"],
-  });
-
-  const { data: access = [] } = useQuery<CourseAccess[]>({
-    queryKey: ["/api/checkout/my-access"],
-  });
-  const { planName } = useStudentFeatures();
-  const accessFor = (courseId: number) => access.find((a) => Number(a.courseId) === Number(courseId));
   const ended = access.filter((a) => a.expired);
+  const total = rows.length + ended.length;
+  const canBuy = !!shop?.courses.length || !!shop?.plans.length;
 
-  const enrolledCourseIds = new Set(
-    (enrollments as any[]).map((enrollment) => Number(enrollment.courseId))
-  );
-  const enrolledCourses = (allCourses as any[]).filter((course) =>
-    enrolledCourseIds.has(Number(course.id))
-  );
+  // Tabs and search only help once there are many.
+  const many = rows.length > 4;
+  const inTab = (r: Row, t: typeof tab) => t === "all" || (t === "done") === (r.pct === 100);
+  const q = many ? find.trim().toLowerCase() : "";
+  const shown = many ? rows.filter((r) => inTab(r, tab) && r.course.title.toLowerCase().includes(q)) : rows;
+  const others = !q && (!many || tab === "all");
 
-  const getEnrollmentProgress = (courseId: number) => {
-    const row = (enrollments as any[]).find((e) => Number(e.courseId) === Number(courseId));
-    const value = Number(row?.progress);
-    return Number.isFinite(value) ? Math.round(value) : 0;
+  const pick = (id: number) => {
+    setPicked(id);
+    // On a phone the details stand under the courses.
+    requestAnimationFrame(() => {
+      const el = side.current;
+      if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) el.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
   };
 
-  const filteredCourses = enrolledCourses.filter((course: any) => {
-    const matchesSearch =
-      (course.title?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-      (course.description?.toLowerCase() || "").includes(searchTerm.toLowerCase());
-    if (!matchesSearch) return false;
-
-    const progress = getEnrollmentProgress(course.id);
-    const difficulty = (course.difficulty || "").toLowerCase();
-
-    if (libraryFilter === "in_progress") {
-      return progress > 0 && progress < 100;
-    }
-    if (libraryFilter === "beginner") {
-      return difficulty === "beginner";
-    }
-    if (libraryFilter === "intermediate") {
-      return difficulty === "intermediate";
-    }
-    return true;
-  });
-
-  const courseMeta = (course: any) => {
-    const parts: string[] = [];
-    if (course.category) parts.push(String(course.category));
-    if (course.duration != null && course.duration !== "") {
-      parts.push(`${course.duration} weeks`);
-    }
-    const until = accessText(accessFor(course.id));
-    if (until) parts.push(until);
-    return parts.length ? parts.join(" · ") : null;
-  };
-
-  const isLoading = isLoadingCourses || isLoadingEnrollments;
+  let body;
+  if (all.isLoading || mine.isLoading) {
+    body = <div className="co-grid" aria-busy="true">{Array.from({ length: 3 }, (_, i) => <div key={i} className="hm-card hm-wait" />)}</div>;
+  } else if (all.isError || mine.isError) {
+    body = (
+      <div className="hm-card co-none" role="alert">
+        <p>Your courses did not load.</p>
+        <button type="button" className="hm-btn" onClick={() => { all.refetch(); mine.refetch(); }}>Try again</button>
+      </div>
+    );
+  } else if (!total) {
+    body = <div className="hm-card co-none"><p>You have no course yet. Your teacher can add you to one.</p></div>;
+  } else if (!shown.length && !others) {
+    body = <div className="hm-card co-none"><p>{q ? "No course matches this search." : "No courses here."}</p></div>;
+  } else {
+    body = (
+      <div className="co-grid">
+        {shown.map((r) => (
+          <button key={r.course.id} type="button" className="hm-card co-c" aria-pressed={r === row} onClick={() => pick(r.course.id)}>
+            <CourseCover course={r.course} />
+            <Words title={r.course.title} small={r.pct === 100 && r.finishedOn ? `Finished on ${day(r.finishedOn)}` : r.until ?? r.course.difficulty ?? ""} end={`${r.pct}%`} />
+          </button>
+        ))}
+        {others ? ended.map((a) => {
+          const inside = (
+            <>
+              <CourseCover course={all.data?.find((c) => c.id === a.courseId) ?? shop?.courses.flatMap((o) => o.courses).find((c) => c.id === a.courseId) ?? { id: a.courseId, thumbnail: null }} />
+              <Words title={a.courseTitle} small={`Ended on ${day(a.accessExpiresAt)}`} end={a.renewSlug ? "Renew" : "Contact us"} />
+            </>
+          );
+          return a.renewSlug
+            ? <Link key={`e${a.courseId}`} href={`/checkout/${a.renewSlug}`} className="hm-card co-c off" title="Your progress is saved.">{inside}</Link>
+            : <div key={`e${a.courseId}`} className="hm-card co-c off">{inside}</div>;
+        }) : null}
+      </div>
+    );
+  }
 
   return (
     <DashboardLayout>
-      <PageHeader variant="student" search={searchTerm} onSearch={setSearchTerm}>
-        <FilterPills
-          variant="student"
-          value={libraryFilter}
-          total={enrolledCourses.length}
-          onChange={setLibraryFilter}
-        />
-      </PageHeader>
-
-      {isLoading ? (
-        <div className="course-grid" aria-busy="true">
-          {[0, 1, 2, 3, 4, 5].map((item) => (
-            <div key={item} className="course-skeleton" />
-          ))}
+      <div className="hm barred mc-page">
+        <div className={cn("co", row && "open")}>
+          <Card className="tp-card co-panel">
+            <header className="hm-top co-top tp-bar">
+              <MobileMenuButton />
+              <h1>My courses</h1>
+              {many ? (
+                <>
+                  <div className="tp-tabs" role="group" aria-label="Show">
+                    {TABS.map(([id, label]) => (
+                      <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{label}<span>{rows.filter((r) => inTab(r, id)).length}</span></button>
+                    ))}
+                  </div>
+                  <label className="tp-find"><Search aria-hidden /><input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search" aria-label="Search your courses" /></label>
+                </>
+              ) : null}
+              {canBuy ? <Link href="/student/shop" className="ha-add" aria-label="Add a course" title="Add a course"><Plus strokeWidth={2.4} aria-hidden /></Link> : null}
+            </header>
+            <div className="co-list">{body}</div>
+          </Card>
+          {row ? (
+            <aside ref={side} className="co-side" key={row.course.id} aria-label={row.course.title}>
+              <Side row={row} modules={modules} failed={progress.isError} certificate={!lacks(row.course.id, "certificate")} />
+            </aside>
+          ) : null}
         </div>
-      ) : coursesError ? (
-        <div className="lib-state">
-          <h2>Couldn&apos;t load courses</h2>
-          <button type="button" className="lib-new" onClick={() => refetchCourses()}>
-            Try again
-          </button>
-        </div>
-      ) : enrolledCourses.length === 0 ? (
-        <div className="lib-state">
-          <h2>{ended.length ? "No active courses" : "No courses assigned yet"}</h2>
-          <p className="lib-state-sub">
-            {ended.length
-              ? "Your access has ended. Renew below to continue where you left off."
-              : "Ask your administrator to assign courses to your account."}
-          </p>
-        </div>
-      ) : filteredCourses.length === 0 ? (
-        <div className="lib-state">
-          <h2>No courses match</h2>
-          <p className="lib-state-sub">Try another search or filter.</p>
-        </div>
-      ) : (
-        <div className="course-grid">
-          {filteredCourses.map((course: any) => {
-            const tone = Math.max(
-              0,
-              enrolledCourses.findIndex((item) => item.id === course.id)
-            );
-            return (
-              <CourseCard
-                key={course.id}
-                variant="student"
-                href={`/student/my-courses/${course.id}`}
-                title={course.title}
-                tone={tone}
-                thumbnail={getCourseThumbnailSrc(course.thumbnail)}
-                level={course.difficulty ? String(course.difficulty).toUpperCase() : null}
-                meta={courseMeta(course)}
-                progress={getEnrollmentProgress(course.id)}
-                plan={planName(course.id)}
-              />
-            );
-          })}
-        </div>
-      )}
-
-      {!isLoading && ended.length > 0 ? (
-        <section className="lib-ended">
-          <div className="cmt-list-head">
-            <span className="k">Access ended</span>
-            <span className="cmt-muted">Renew to open these again. Your progress is saved.</span>
-          </div>
-          <ul className="rpt-list crt-rows">
-            {ended.map((a) => (
-              <li key={a.courseId}>
-                <div className="crt-row-copy">
-                  <b>{a.courseTitle}</b>
-                  <small>Access ended on {fmtDay(a.accessExpiresAt)}</small>
-                </div>
-                {a.renewSlug ? (
-                  <Link href={`/checkout/${a.renewSlug}`} className="dsh-btn lime">
-                    <RefreshCw size={15} aria-hidden /> Renew
-                  </Link>
-                ) : (
-                  <span className="cmt-muted">Contact us to renew</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      </div>
     </DashboardLayout>
   );
 }

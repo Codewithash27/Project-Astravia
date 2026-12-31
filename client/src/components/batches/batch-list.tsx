@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { format } from "date-fns";
 import { Pencil, Trash2, UserPlus, X } from "lucide-react";
@@ -6,8 +6,10 @@ import type { SavedFeatures } from "@shared/plans";
 import { planLabel } from "@shared/plans";
 import { courseTone } from "@/components/courses/course-cover";
 import { Person } from "@/components/dashboard/person";
-import { plural } from "@/components/dashboard/student-cards";
+import { Ring } from "@/components/exams/exam-table";
 import { Segments } from "@/components/students/student-table";
+import { TablePager } from "@/components/ui/table-pager";
+import { useRowsThatFit } from "@/hooks/use-rows-that-fit";
 import { cn } from "@/lib/utils";
 
 export type BatchRow = {
@@ -50,16 +52,72 @@ const Face = ({ student: s }: { student: BatchRow["students"][number] }) => (
   <span className={`ha-face c${s.id % 4}`}><Person name={s.name} photo={s.photo} /></span>
 );
 
-export function BatchLine({ batch: b, open, order, onPick }: { batch: BatchRow; open: boolean; order: number; onPick: () => void }) {
-  const over = !b.isActive && b.endDate && b.endDate < today();
-  const [big, small] = over ? [format(new Date(`${b.endDate}T00:00`), "d MMM"), "Ended"] : clock(b.batchTime);
+const average = (b: BatchRow) => (b.students.length ? Math.round(b.students.reduce((sum, s) => sum + s.progress, 0) / b.students.length) : null);
+
+export function BatchTable({ rows, selected, onPick }: { rows: BatchRow[]; selected: BatchRow | undefined; onPick: (b: BatchRow) => void }) {
+  const [at, setAt] = useState(1);
+  const { scroll, rows: size, style } = useRowsThatFit();
+  const last = Math.max(1, Math.ceil(rows.length / size));
+  const page = Math.min(at, last);
+  const from = (page - 1) * size;
+  const go = (to: number) => {
+    setAt(to);
+    scroll.current?.scrollTo(0, 0);
+  };
   return (
-    <button type="button" className={cn("hm-card bt-c", !b.isActive && "off")} style={{ order }} data-batch={b.id} aria-pressed={open} onClick={onPick}>
-      <span className={cn("bt-t", toneOf(b), !small && "text")}><b>{big}</b>{small ? <span>{small}</span> : null}</span>
-      <span className="bt-n"><b>{b.name}</b>{b.teacher}</span>
-      <span className="bt-f">{b.students.slice(0, 4).map((s) => <Face key={s.id} student={s} />)}</span>
-      <span className="bt-s">{b.students.length ? plural(b.students.length, "student") : "No students"}</span>
-    </button>
+    <>
+      <div className="tp-scroll" ref={scroll} style={style}>
+        <table className="tp-table">
+          <thead>
+            <tr>
+              <th scope="col">Batch</th>
+              <th scope="col" className="bc-course">Course</th>
+              <th scope="col">Students</th>
+              <th scope="col">Progress</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(from, from + size).map((b) => {
+              const over = !b.isActive && b.endDate && b.endDate < today();
+              const [big, small] = over ? [format(new Date(`${b.endDate}T00:00`), "d MMM"), "Ended"] : clock(b.batchTime);
+              const [course, ...more] = b.courses;
+              const shown = b.students.length > 4 ? 3 : 4;
+              const progress = average(b);
+              return (
+                <tr key={b.id} className={cn(b === selected && "on", !b.isActive && "off")} onClick={() => onPick(b)}>
+                  <td className="bc-name">
+                    <button type="button" className="tp-cell" aria-pressed={b === selected}>
+                      <span className={cn("bt-t", toneOf(b), !small && "text")}><b>{big}</b>{small ? <span>{small}</span> : null}</span>
+                      <span title={b.name}><b>{b.name}</b><small>{b.teacher}</small></span>
+                    </button>
+                  </td>
+                  <td className="tp-course bc-course">
+                    {course ? (
+                      <div className="tp-cell">
+                        <span title={b.courses.map((c) => c.title).join(", ")}><span>{course.title}</span>{more.length ? <small>and {more.length} more</small> : null}</span>
+                      </div>
+                    ) : <span className="ex-no">Not set</span>}
+                  </td>
+                  <td className="ex-by">
+                    {b.students.length ? (
+                      <span className="ex-who">
+                        <span className="ex-faces" aria-hidden>
+                          {b.students.slice(0, shown).map((s) => <span key={s.id} title={s.name}><Face student={s} /></span>)}
+                          {b.students.length > shown ? <i>+{b.students.length - shown}</i> : null}
+                        </span>
+                        <span>{b.students.length}<span className="sr-only"> {b.students.length === 1 ? "student" : "students"}</span></span>
+                      </span>
+                    ) : <span className="ex-no">Nobody yet</span>}
+                  </td>
+                  <td className="ex-avg">{progress === null ? null : <Ring value={progress} />}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <TablePager page={page} pageCount={last} pageSize={size} total={rows.length} noun={rows.length === 1 ? "batch" : "batches"} onPage={go} always />
+    </>
   );
 }
 
@@ -71,7 +129,7 @@ const Tool = ({ label, onClick, children }: { label: string; onClick: () => void
 const SHOWN = 5;
 
 /** Everything about the batch that is open. */
-export function BatchSide({ batch: b, order, onClose, onEdit, onStudents, onDelete }: { batch: BatchRow; order: number; onClose: () => void; onEdit: () => void; onStudents: () => void; onDelete: () => void }) {
+export function BatchSide({ batch: b, onClose, onEdit, onStudents, onDelete }: { batch: BatchRow; onClose: () => void; onEdit: () => void; onStudents: () => void; onDelete: () => void }) {
   const facts: [string, string][] = [
     [b.courses.length > 1 ? "Courses" : "Course", b.courses.map((c) => c.title).join(", ") || "Not set"],
     [b.startDate > today() ? "Starts" : "Started", day(b.startDate)],
@@ -80,11 +138,12 @@ export function BatchSide({ batch: b, order, onClose, onEdit, onStudents, onDele
     ["Batch code", b.batchCode],
   ];
   return (
-    <section className="hm-card bt-side" aria-label={b.name} style={{ order }}>
+    <section className="hm-card bt-side tp-side" aria-label={b.name}>
       <div className={cn("bt-hd", toneOf(b), !b.students.length && "none")}>
+        <h2>{b.name}</h2>
         {b.students.length ? (
           <>
-            <b>{Math.round(b.students.reduce((sum, s) => sum + s.progress, 0) / b.students.length)}%</b>
+            <b>{average(b)}%</b>
             <p>average progress</p>
           </>
         ) : (

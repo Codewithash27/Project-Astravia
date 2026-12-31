@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useShop } from "@/hooks/use-shop";
 import { Link, useLocation } from "wouter";
 import { BrandWordmark, BrandGlyph } from "@/components/brand/BrandMark";
-import { ChevronDown, ChevronRight, ChevronsUpDown, KeyRound, LogOut, UserRound, X } from "lucide-react";
+import { ChevronRight, ChevronsUpDown, KeyRound, LogOut, UserRound, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useColorTheme } from "@/lib/color-theme";
 import { useUnread } from "@/hooks/use-unread";
@@ -61,24 +61,28 @@ let lastPill: Pill | null = null;
 /** The one highlight behind the current page's link. It follows whichever nav row has the "on" class. */
 function useNavPill(deps: unknown[]) {
   const nav = useRef<HTMLElement>(null);
-  const [pill, setPill] = useState(lastPill);
+  const [pill, setPill] = useState<CSSProperties | null>(lastPill);
+  const row = useRef<{ el: HTMLElement | null; since: number }>({ el: null, since: 0 });
 
   useLayoutEffect(() => {
     const el = nav.current;
     if (!el) return;
     const place = () => {
-      const row = el.querySelector<HTMLElement>(".on");
-      if (!row) return setPill(null);
-      const box = row.getBoundingClientRect();
+      const on = el.querySelector<HTMLElement>(".on");
+      if (!on) return setPill(null);
+      if (row.current.el !== on) row.current = { el: on, since: performance.now() };
+      const box = on.getBoundingClientRect();
       const base = el.getBoundingClientRect();
       lastPill = {
         top: box.top - base.top + el.scrollTop,
         left: box.left - base.left,
         width: box.width,
         height: box.height,
-        borderRadius: getComputedStyle(row).borderRadius,
+        borderRadius: getComputedStyle(on).borderRadius,
       };
-      setPill(lastPill);
+      // It slides to a new row, but stays right on its row while a menu above opens or closes.
+      const slides = performance.now() - row.current.since < 260;
+      setPill(slides ? lastPill : { ...lastPill, transition: "none" });
     };
     if (!lastPill) place();
     const frame = requestAnimationFrame(place);
@@ -213,11 +217,7 @@ function NavGroup({
       {!collapsed && (
         <>
           <span className="ni-label">{label}</span>
-          {open ? (
-            <ChevronDown className="rail-chevron" strokeWidth={2.4} aria-hidden />
-          ) : (
-            <ChevronRight className="rail-chevron" strokeWidth={2.4} aria-hidden />
-          )}
+          <ChevronRight className={cn("rail-chevron", open && "down")} strokeWidth={2.4} aria-hidden />
         </>
       )}
       {(collapsed || !open) && <CountBadge count={count} text="to grade" />}
@@ -394,6 +394,9 @@ export default function Sidebar({
     notifications: unread,
   };
 
+  // The words fade in only when the menu was just widened, not on every page.
+  const wasCollapsed = useRef(false);
+  if (collapsed) wasCollapsed.current = true;
   const { nav, pill } = useNavPill([location, collapsed, isMobile, expandedSections, !!user]);
 
   if (!user) return null;
@@ -486,7 +489,7 @@ export default function Sidebar({
     });
 
   const rail = (
-    <div className={cn("rail", collapsed && !isMobile && "is-collapsed")}>
+    <div className={cn("rail", collapsed && !isMobile && "is-collapsed", !collapsed && wasCollapsed.current && "unfolded")}>
       <div className="rail-brand">
         <div
           className="rail-logo kv-anim"
@@ -629,9 +632,7 @@ export default function Sidebar({
   if (isMobile) {
     return (
       <>
-        {mobileOpen && (
-          <div className="rail-backdrop" onClick={onMobileClose} aria-hidden />
-        )}
+        <div className={cn("rail-backdrop", mobileOpen && "open")} onClick={onMobileClose} aria-hidden />
         <aside
           className={cn("rail-drawer", mobileOpen && "open")}
           aria-label="Main navigation"

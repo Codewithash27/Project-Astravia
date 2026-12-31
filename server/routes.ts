@@ -15,6 +15,7 @@ import { registerAdminBatchRoutes } from "./admin-batches";
 import { registerAdminExamRoutes } from "./admin-exams";
 import { registerAdminCourseRoutes } from "./admin-courses";
 import { registerAdminHomeRoutes } from "./admin-home";
+import { registerAdminProfileRoutes } from "./admin-profile";
 import { registerAdminStudentRoutes } from "./admin-students";
 import { moduleGate, registerModuleAccessRoutes } from "./module-access";
 import { requireAnyAi } from "./assistant-limit";
@@ -83,6 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerForumRoutes(app);
   registerAdminHomeRoutes(app);
   registerAdminStudentRoutes(app);
+  registerAdminProfileRoutes(app);
   registerAdminBatchRoutes(app);
   registerAdminExamRoutes(app);
   registerAdminCourseRoutes(app);

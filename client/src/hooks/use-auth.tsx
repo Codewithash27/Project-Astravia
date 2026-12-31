@@ -26,7 +26,7 @@ type AuthContextType = {
   logoutMutation: UseMutationResult<void, Error, void>;
   registerMutation: UseMutationResult<SelectUser, Error, RegistrationData>;
   updateProfileMutation: UseMutationResult<SelectUser, Error, Partial<SelectUser> & { password?: string }>;
-  updateProfilePhotoMutation: UseMutationResult<SelectUser, Error, File>;
+  updateProfilePhotoMutation: UseMutationResult<SelectUser, Error, File | string>;
   isLoggingOut: boolean;
 };
 
@@ -193,10 +193,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const updateProfilePhotoMutation = useMutation({
-    mutationFn: async (file: File) => {
+    // A picture file, or the id of a ready-made avatar
+    mutationFn: async (photo: File | string) => {
       if (!user) throw new Error("You must be logged in to update your profile photo");
       const formData = new FormData();
-      formData.append("profilePhoto", file);
+      formData.append(typeof photo === "string" ? "avatar" : "profilePhoto", photo);
       const res = await fetch(`/api/users/${user.id}/profile-photo`, {
         method: "POST",
         body: formData,

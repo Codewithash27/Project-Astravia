@@ -7,6 +7,7 @@ import { AssignCoursesDialog } from "@/components/students/assign-courses-dialog
 import { Card } from "@/components/dashboard/student-cards";
 import { nameOf, StudentSide, StudentTable, type StudentRow } from "@/components/students/student-table";
 import { useEscape } from "@/hooks/use-escape";
+import { useOpenFirst } from "@/hooks/use-open-first";
 import { wantsNew } from "@/lib/wants-new";
 import { useLocation } from "wouter";
 
@@ -333,6 +334,7 @@ export default function AdminStudents() {
     (s) => tab.has(s) && [nameOf(s), s.email, s.username, s.mobile, ...s.courses.map((c) => c.title)].some((text) => text.toLowerCase().includes(q)),
   );
   const picked = rows.find((s) => s.id === pickedId);
+  const home = useOpenFirst(students && rows, tab, setPickedId);
   const selectedStudent = students?.find((s) => s.id === selectedStudentId) ?? null;
   const studentLabel = selectedStudent ? nameOf(selectedStudent) : "this student";
 
@@ -347,41 +349,48 @@ export default function AdminStudents() {
   }, []);
   useEscape(!!picked, close);
 
+  // The menu already names the page, so the title only shows on a phone and the tabs stand with the list.
+  const bar = (
+    <header className="hm-top co-top tp-bar">
+      <MobileMenuButton />
+      <h1>Students</h1>
+      {students?.length ? (
+        <>
+          <div className="tp-tabs" role="group" aria-label="Which students">
+            {TABS.map((t) => (
+              <button key={t.label} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}>
+                {t.label}<span>{students.filter(t.has).length}</span>
+              </button>
+            ))}
+          </div>
+          <label className="tp-find">
+            <Search aria-hidden />
+            <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search students" />
+          </label>
+        </>
+      ) : null}
+      <button type="button" className="ha-add" aria-label="Add a student" title="Add a student" onClick={openAddDialog}>
+        <Plus strokeWidth={2.4} aria-hidden />
+      </button>
+    </header>
+  );
+
   return (
     <DashboardLayout>
-      <div className="hm">
-        <header className="hm-top co-top">
-          <MobileMenuButton />
-          <h1>Students</h1>
-          {students?.length ? (
-            <>
-              <div className="tp-tabs" role="group" aria-label="Which students">
-                {TABS.map((t) => (
-                  <button key={t.label} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}>
-                    {t.label}<span>{students.filter(t.has).length}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="tp-find">
-                <Search aria-hidden />
-                <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search students" />
-              </label>
-            </>
-          ) : null}
-          <button type="button" className="ha-add" aria-label="Add a student" title="Add a student" onClick={openAddDialog}>
-            <Plus strokeWidth={2.4} aria-hidden />
-          </button>
-        </header>
-
+      <div className="hm barred roster" ref={home}>
         {isError && !students ? (
-          <Card className="hm-note">
-            <h2>The students did not load</h2>
-            <p>Check your connection and try again.</p>
-            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
-          </Card>
+          <>
+            {bar}
+            <Card className="hm-note">
+              <h2>The students did not load</h2>
+              <p>Check your connection and try again.</p>
+              <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+            </Card>
+          </>
         ) : (
           <div className={cn("tp-grid", !picked && "alone")} ref={gridRef} aria-busy={!students}>
             <Card className={cn("tp-card", !students && "hm-wait")}>
+              {bar}
               {students ? (
                 <>
                   {rows.length ? (

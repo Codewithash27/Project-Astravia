@@ -15,7 +15,7 @@ import { batchFormSchema, type BatchFormValues } from "@/lib/form-schemas";
 import DashboardLayout from "@/components/layout/dashboard-layout";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { Card } from "@/components/dashboard/student-cards";
-import { BatchLine, BatchSide, byTime, type BatchRow } from "@/components/batches/batch-list";
+import { BatchSide, BatchTable, byTime, type BatchRow } from "@/components/batches/batch-list";
 import EnrollStudentsDialog from "@/components/batches/enroll-students-dialog";
 import {
   Form,
@@ -44,6 +44,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useEscape } from "@/hooks/use-escape";
+import { useOpenFirst } from "@/hooks/use-open-first";
 import {
   Dialog,
   DialogContent,
@@ -309,12 +310,13 @@ export default function BatchesPage() {
     .filter((b) => tab[1](b) && [b.name, b.batchCode, b.teacher, ...b.courses.map((c) => c.title)].join(" ").toLowerCase().includes(q))
     .sort(byTime);
   const open = rows.find((b) => b.id === openId);
+  const home = useOpenFirst(batches && rows, tab, setOpenId);
 
   function pick(batch: BatchRow) {
     setOpenId(batch === open ? null : batch.id);
   }
   const close = useCallback(() => {
-    listRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    listRef.current?.querySelector<HTMLElement>('tr.on button')?.focus({ preventScroll: true });
     setOpenId(null);
   }, []);
   useEscape(!!open, close);
@@ -323,50 +325,61 @@ export default function BatchesPage() {
   const glassLabel = createFormLabelGlassClass;
   const glassHint = "text-xs text-ui-dim";
 
+  // The menu already names the page, so the title only shows on a phone and the tabs stand with the list.
+  const bar = (
+    <header className="hm-top co-top tp-bar">
+      <MobileMenuButton />
+      <h1>Batches</h1>
+      {batches?.length ? (
+        <>
+          <div className="tp-tabs" role="group" aria-label="Which batches">
+            {TABS.map((t) => (
+              <button key={t[0]} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}>
+                {t[0]}<span>{batches.filter(t[1]).length}</span>
+              </button>
+            ))}
+          </div>
+          <label className="tp-find">
+            <Search aria-hidden />
+            <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search batches" />
+          </label>
+        </>
+      ) : null}
+      <button type="button" className="ha-add" aria-label="Add a batch" title="Add a batch" onClick={openCreateBatch}>
+        <Plus strokeWidth={2.4} aria-hidden />
+      </button>
+    </header>
+  );
+
   return (
     <DashboardLayout>
-      <div className="hm">
-        <header className="hm-top co-top">
-          <MobileMenuButton />
-          <h1>Batches</h1>
-          {batches?.length ? (
-            <>
-              <div className="tp-tabs" role="group" aria-label="Which batches">
-                {TABS.map((t) => (
-                  <button key={t[0]} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}>
-                    {t[0]}<span>{batches.filter(t[1]).length}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="tp-find">
-                <Search aria-hidden />
-                <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search batches" />
-              </label>
-            </>
-          ) : null}
-          <button type="button" className="ha-add" aria-label="Add a batch" title="Add a batch" onClick={openCreateBatch}>
-            <Plus strokeWidth={2.4} aria-hidden />
-          </button>
-        </header>
-
+      <div className="hm barred" ref={home}>
         {isError && !batches ? (
-          <Card className="hm-note">
-            <h2>The batches did not load</h2>
-            <p>Check your connection and try again.</p>
-            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
-          </Card>
-        ) : !batches || rows.length ? (
-          <div className={cn("bt", !open && "shut")} ref={listRef} aria-busy={!batches}>
-            <div className="bt-list">
-              {batches
-                ? rows.map((b, i) => <BatchLine key={b.id} batch={b} order={i * 2} open={b === open} onPick={() => pick(b)} />)
-                : Array.from({ length: 3 }, (_, i) => <div key={i} className="hm-card hm-wait" />)}
-            </div>
+          <>
+            {bar}
+            <Card className="hm-note">
+              <h2>The batches did not load</h2>
+              <p>Check your connection and try again.</p>
+              <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+            </Card>
+          </>
+        ) : (
+          <div className={cn("tp-grid ex bc", !open && "alone", rows.length < 7 && "few")} ref={listRef} aria-busy={!batches}>
+            <Card className={cn("tp-card", !batches && "hm-wait")}>
+              {bar}
+              {!batches ? null : rows.length ? (
+                <BatchTable key={`${tab[0]}|${q}`} rows={rows} selected={open} onPick={pick} />
+              ) : (
+                <div className="tp-none">
+                  <p>{q ? "No batch matches this search." : batches.length ? "No batches here." : "No batches yet."}</p>
+                  {batches.length ? null : <button type="button" className="hm-btn" onClick={openCreateBatch}>Add the first one</button>}
+                </div>
+              )}
+            </Card>
             {open ? (
               <BatchSide
                 key={open.id}
                 batch={open}
-                order={rows.indexOf(open) * 2 + 1}
                 onClose={close}
                 onEdit={() => handleEditBatch(open)}
                 onStudents={() => {
@@ -376,13 +389,6 @@ export default function BatchesPage() {
                 onDelete={() => handleDeleteBatch(open)}
               />
             ) : null}
-          </div>
-        ) : (
-          <div className="co">
-            <Card className="co-none">
-              <p>{q ? "No batch matches this search." : batches.length ? "No batches here." : "No batches yet."}</p>
-              {batches.length ? null : <button type="button" className="hm-btn" onClick={openCreateBatch}>Add the first one</button>}
-            </Card>
           </div>
         )}
       </div>

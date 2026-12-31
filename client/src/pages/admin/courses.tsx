@@ -5,6 +5,7 @@ import { CourseSide, CourseTile, type CourseRow } from "@/components/courses/cou
 import { Card } from "@/components/dashboard/student-cards";
 import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { useEscape } from "@/hooks/use-escape";
+import { useOpenFirst } from "@/hooks/use-open-first";
 import { cn } from "@/lib/utils";
 import { wantsNew } from "@/lib/wants-new";
 import { AssignStudentsDialog } from "@/components/courses/assign-students-dialog";
@@ -246,6 +247,7 @@ export default function AdminCourses() {
   const inLevel = (c: CourseRow, l: string) => l === "All" || c.difficulty.toLowerCase() === l.toLowerCase();
   const rows = (courses ?? []).filter((c) => inLevel(c, level) && `${c.title} ${c.category}`.toLowerCase().includes(q));
   const open = rows.find((c) => c.id === openId);
+  const home = useOpenFirst(courses && rows, level, setOpenId);
 
   const pick = (c: CourseRow) => setOpenId(c.id === openId ? null : c.id);
   const close = useCallback(() => setOpenId(null), []);
@@ -261,54 +263,63 @@ export default function AdminCourses() {
     else shelfRef.current?.closest("main")?.scrollTo(0, 0);
   }, [open?.id]);
 
+  // The menu already names the page, so the title only shows on a phone and the tabs stand with the list.
+  const bar = (
+    <header className="hm-top co-top tp-bar">
+      <MobileMenuButton />
+      <h1>Courses</h1>
+      {courses?.length ? (
+        <>
+          <div className="tp-tabs" role="group" aria-label="Which courses">
+            {LEVELS.map((l) => (
+              <button key={l} type="button" aria-pressed={l === level} onClick={() => setLevel(l)}>
+                {l}<span>{courses.filter((c) => inLevel(c, l)).length}</span>
+              </button>
+            ))}
+          </div>
+          <label className="tp-find">
+            <Search aria-hidden />
+            <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search courses" />
+          </label>
+        </>
+      ) : null}
+      <button type="button" className="ha-add" aria-label="Add a course" title="Add a course" onClick={handleCreateCourse}>
+        <Plus strokeWidth={2.4} aria-hidden />
+      </button>
+    </header>
+  );
+
   return (
     <DashboardLayout>
-      <div className="hm">
-        <header className="hm-top co-top">
-          <MobileMenuButton />
-          <h1>Courses</h1>
-          {courses?.length ? (
-            <>
-              <div className="tp-tabs" role="group" aria-label="Which courses">
-                {LEVELS.map((l) => (
-                  <button key={l} type="button" aria-pressed={l === level} onClick={() => setLevel(l)}>
-                    {l}<span>{courses.filter((c) => inLevel(c, l)).length}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="tp-find">
-                <Search aria-hidden />
-                <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search courses" />
-              </label>
-            </>
-          ) : null}
-          <button type="button" className="ha-add" aria-label="Add a course" title="Add a course" onClick={handleCreateCourse}>
-            <Plus strokeWidth={2.4} aria-hidden />
-          </button>
-        </header>
-
+      <div className="hm barred" ref={home}>
         {isError && !courses ? (
-          <Card className="hm-note">
-            <h2>The courses did not load</h2>
-            <p>Check your connection and try again.</p>
-            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
-          </Card>
+          <>
+            {bar}
+            <Card className="hm-note">
+              <h2>The courses did not load</h2>
+              <p>Check your connection and try again.</p>
+              <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+            </Card>
+          </>
         ) : (
           <div className={cn("co", open && "open")} ref={shelfRef} aria-busy={!courses}>
-            <div className="co-list">
-              {!courses ? (
-                <div className="co-grid">{Array.from({ length: 4 }, (_, i) => <div key={i} className="hm-card hm-wait" />)}</div>
-              ) : rows.length ? (
-                <div className="co-grid">
-                  {rows.map((c) => <CourseTile key={c.id} course={c} open={c === open} onPick={() => pick(c)} />)}
-                </div>
-              ) : (
-                <Card className="co-none">
-                  <p>{q ? "No course matches this search." : courses.length ? "No courses here." : "No courses yet."}</p>
-                  {courses.length ? null : <button type="button" className="hm-btn" onClick={handleCreateCourse}>Add the first one</button>}
-                </Card>
-              )}
-            </div>
+            <Card className="tp-card co-panel">
+              {bar}
+              <div className="co-list">
+                {!courses ? (
+                  <div className="co-grid">{Array.from({ length: 4 }, (_, i) => <div key={i} className="hm-card hm-wait" />)}</div>
+                ) : rows.length ? (
+                  <div className="co-grid">
+                    {rows.map((c) => <CourseTile key={c.id} course={c} open={c === open} onPick={() => pick(c)} />)}
+                  </div>
+                ) : (
+                  <Card className="co-none">
+                    <p>{q ? "No course matches this search." : courses.length ? "No courses here." : "No courses yet."}</p>
+                    {courses.length ? null : <button type="button" className="hm-btn" onClick={handleCreateCourse}>Add the first one</button>}
+                  </Card>
+                )}
+              </div>
+            </Card>
             {open ? (
               <CourseSide
                 course={open}

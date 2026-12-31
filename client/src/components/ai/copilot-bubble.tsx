@@ -26,6 +26,21 @@ export function CopilotBubble() {
 function Bubble({ location }: { location: string }) {
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
+  // The chat stays a moment after closing, so it can slide away.
+  const [leaving, setLeaving] = useState(false);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      setLeaving(false);
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    setLeaving(true);
+    const timer = setTimeout(() => setLeaving(false), 240);
+    return () => clearTimeout(timer);
+  }, [open]);
   const [text, setText] = useState("");
   const [hello, setHello] = useState(false);
   const { messages, busy, ask, clear, courseId, setCourseId, courses, loaded, allowance, online } = useCopilot(open);
@@ -137,8 +152,8 @@ function Bubble({ location }: { location: string }) {
         </span>
       ) : null}
 
-      {open ? (
-        <div ref={panel} className="cpb-panel" role="dialog" aria-label={ASSISTANT} tabIndex={-1}>
+      {open || leaving ? (
+        <div ref={panel} className={cn("cpb-panel", !open && "leaving")} aria-hidden={!open} role="dialog" aria-label={ASSISTANT} tabIndex={-1}>
           <header className="cpb-head">
             <div>
               <strong>{ASSISTANT}</strong>

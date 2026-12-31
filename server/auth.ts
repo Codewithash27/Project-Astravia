@@ -9,6 +9,7 @@ import path from "path";
 import fs from "fs";
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
+import { AVATARS, avatarPath } from "@shared/avatars";
 import { limitLogin, loginWorked } from "./security";
 
 // Set up storage for profile photos
@@ -221,7 +222,7 @@ export function setupAuth(app: Express) {
     res.json(userWithoutPassword);
   });
 
-  // Update profile photo (self or admin)
+  // Update profile photo, own file or a ready-made avatar (self or admin)
   app.post("/api/users/:id/profile-photo", upload.single("profilePhoto"), async (req, res) => {
     try {
       if (!req.isAuthenticated()) {
@@ -242,11 +243,12 @@ export function setupAuth(app: Express) {
         return res.status(403).json({ message: "You can only update your own profile photo" });
       }
 
-      if (!req.file) {
+      const avatar = AVATARS.find((a) => a.id === req.body?.avatar);
+      if (!req.file && !avatar) {
         return res.status(400).json({ message: "No photo uploaded. Use JPG or PNG under 2MB." });
       }
 
-      const profilePhotoPath = `profiles/${req.file.filename}`;
+      const profilePhotoPath = req.file ? `profiles/${req.file.filename}` : avatarPath(avatar!.id);
       const updatedUser = await storage.updateUser(userId, {
         profilePhoto: profilePhotoPath,
       });

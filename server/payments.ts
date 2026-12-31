@@ -427,14 +427,28 @@ const planSettingsSchema = z.object({
   ),
 });
 
-/** The Plans tab. Spark is free with every course; Flow and Elite are each one package of kind "plan". */
+/** Paid orders and what they brought in, for each package and plan. */
+const salesByPackage = (tenantId: number) =>
+  db
+    .select({
+      packageId: orders.packageId,
+      count: sql<number>`cast(count(*) as int)`,
+      revenue: sql<number>`cast(coalesce(sum(${orders.amountPaise}), 0) as int)`,
+    })
+    .from(orders)
+    .where(and(eq(orders.tenantId, tenantId), eq(orders.status, "paid")))
+    .groupBy(orders.packageId);
+
+/** The plans on the admin's sales page. Spark comes with every course; Flow and Elite are each one package of kind "plan". */
 async function planSettings(tenantId: number) {
-  const [limits, rows] = await Promise.all([
+  const [sales, limits, rows] = await Promise.all([
+    salesByPackage(tenantId),
     assistantLimits(tenantId),
     db.select().from(packages).where(and(eq(packages.tenantId, tenantId), eq(packages.kind, "plan"))).orderBy(asc(packages.id)),
   ]);
   const list = plans.map((p) => {
     const sold = rows.find((r) => planFor(r.accessFeatures)?.id === p.id);
+    const sale = sales.find((x) => x.packageId === sold?.id);
     return {
       id: p.id as PlanId,
       questions: limits[p.id],
@@ -444,6 +458,8 @@ async function planSettings(tenantId: number) {
       price: sold ? sold.pricePaise / 100 : null,
       originalPrice: sold?.originalPricePaise ? sold.originalPricePaise / 100 : null,
       accessDays: sold ? sold.accessDays : 180,
+      paidOrders: sale?.count ?? 0,
+      revenue: (sale?.revenue ?? 0) / 100,
     };
   });
   return { plans: list, comboPercent: await comboPercent(tenantId) };
@@ -956,15 +972,7 @@ export function registerPaymentRoutes(app: Express) {
       const links = rows.length
         ? await db.select().from(packageCourses).where(inArray(packageCourses.packageId, rows.map((p) => p.id)))
         : [];
-      const sales = await db
-        .select({
-          packageId: orders.packageId,
-          count: sql<number>`cast(count(*) as int)`,
-          revenue: sql<number>`cast(coalesce(sum(${orders.amountPaise}), 0) as int)`,
-        })
-        .from(orders)
-        .where(and(eq(orders.tenantId, admin.tenantId), eq(orders.status, "paid")))
-        .groupBy(orders.packageId);
+      const sales = await salesByPackage(admin.tenantId);
       res.json(
         rows.map((p) => {
           const s = sales.find((x) => x.packageId === p.id);
@@ -1032,6 +1040,7 @@ export function registerPaymentRoutes(app: Express) {
         .select({
           id: orders.id,
           status: orders.status,
+          packageId: orders.packageId,
           packageName: orders.packageName,
           amountPaise: orders.amountPaise,
           paymentMethod: orders.paymentMethod,
@@ -1045,6 +1054,7 @@ export function registerPaymentRoutes(app: Express) {
           lastName: users.lastName,
           email: users.email,
           mobileNumber: users.mobileNumber,
+          photo: users.profilePhoto,
         })
         .from(orders)
         .innerJoin(users, eq(users.id, orders.userId))

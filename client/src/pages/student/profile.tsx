@@ -1,387 +1,148 @@
-import { useState, useEffect, useRef } from "react";
-import { HeaderIconButton } from "@/components/ui/header-icon-button";
-import { useAuth } from "@/hooks/use-auth";
-import { useToast } from "@/hooks/use-toast";
-import { queryClient } from "@/lib/queryClient";
-import { z } from "zod";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import DashboardLayout from "@/components/layout/dashboard-layout";
-import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
-import { DashSkeleton } from "@/components/dashboard/DashboardShell";
-import { User, Mail, Loader2, Edit2, AtSign, Check, Shield, Camera, KeyRound, CheckCircle2 } from "lucide-react";
-import { Link } from "wouter";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { getProfilePhotoSrc } from "@/lib/profile-photo";
-import { cn } from "@/lib/utils";
+import { Link } from "wouter";
+import { Check, Eye, EyeOff } from "lucide-react";
+import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
+import { Card } from "@/components/dashboard/student-cards";
+import DashboardLayout from "@/components/layout/dashboard-layout";
 import { PlanEmblem } from "@/components/plans/plan-emblem";
+import { DetailsForm, MIN_PASSWORD, PhotoButton } from "@/components/profile/account-parts";
+import { average, day, ExamScores, LessonDays, percentOf, ProgressFace, type Attempt } from "@/components/students/profile-parts";
+import { useAuth } from "@/hooks/use-auth";
 import { useShop } from "@/hooks/use-shop";
 import { useStudentFeatures } from "@/hooks/use-student-features";
 import { ASSISTANT } from "@shared/brand";
 import { featureInfo, plans } from "@shared/plans";
 
-const profileSchema = z.object({
-  firstName: z.string().min(1, "First name is required"),
-  lastName: z.string().min(1, "Last name is required"),
-  email: z.string().email("Invalid email address"),
-  password: z
-    .string()
-    .min(6, "Password must be at least 6 characters")
-    .optional()
-    .or(z.literal("")),
-});
+type Enrollment = { id: number; enrolledAt: string; progress: number; course: { id: number } | null };
+type Log = { activityType: string; resourceId: number | null; timestamp: string };
 
-type ProfileFormValues = z.infer<typeof profileSchema>;
+const Page = ({ children }: { children: ReactNode }) => <DashboardLayout><div className="hm">{children}</div></DashboardLayout>;
 
-/** The student's plan, when it ends and what it opens. Nothing to show without a course. */
-function MyPlan() {
-  const shop = useShop().data;
+function PasswordCard() {
+  const { user, updateProfileMutation: update } = useAuth();
+  const [password, setPassword] = useState("");
+  const [shown, setShown] = useState(false);
+  const saving = update.isPending && !!update.variables?.password;
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    update.mutate({ password }, { onSuccess: () => { setPassword(""); setShown(false); } });
+  };
+  return (
+    <Card className="me-pw">
+      <form onSubmit={save}>
+        <input type="text" name="username" autoComplete="username" value={user!.username} readOnly hidden />
+        <label htmlFor="new-password">New password</label>
+        <div className="box">
+          <input id="new-password" autoFocus={new URLSearchParams(window.location.search).get("tab") === "security"} type={shown ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} minLength={MIN_PASSWORD} autoComplete="new-password" aria-describedby="new-password-rule" />
+          <button type="button" aria-label={shown ? "Hide password" : "Show password"} title={shown ? "Hide" : "Show"} onClick={() => setShown(!shown)}>{shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}</button>
+        </div>
+        <div className="end">
+          <span id="new-password-rule">At least {MIN_PASSWORD} characters</span>
+          <button type="submit" className="hm-btn" disabled={password.length < MIN_PASSWORD || update.isPending}>{saving ? "Changing..." : "Change"}</button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+/** What the student's plan opens. */
+function PlanCard() {
+  const { data: shop, isLoading } = useShop();
   const { hasExtra } = useStudentFeatures();
   const plan = plans.find((p) => p.id === shop?.current);
-  if (!shop || !plan) return null;
-  const until = shop.currentUntil
-    ? `Until ${new Date(shop.currentUntil).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
-    : plan.id === "basic"
-      ? "Free with your course"
-      : "With your courses";
+  if (isLoading) return <Card className="me-plan hm-wait">{null}</Card>;
+  if (!shop || !plan) return <Card className="me-plan"><h2>Your plan</h2><p>It shows here once you have a course.</p></Card>;
   const opens = [
     "Videos and notes",
     ...plan.features.filter((f) => f !== "ai").map((f) => featureInfo[f].label),
     `${shop.plans.find((p) => p.id === plan.id)?.questions} ${ASSISTANT} questions a day`,
   ];
   return (
-    <section className="pfl-plan" aria-label="Your plan">
-      <div className="pfl-plan-head">
-        <PlanEmblem plan={plan.id} size={60} />
-        <div>
-          <h2>{plan.label} plan</h2>
-          <span>{until}</span>
-        </div>
-      </div>
-      <ul>
-        {opens.map((label) => (
-          <li key={label}>
-            <Check size={16} strokeWidth={2.6} aria-hidden />
-            {label}
-          </li>
-        ))}
-      </ul>
-      {hasExtra(plan.features) ? (
-        <p>
-          Some of your courses include more. See each one in <Link href="/student/my-courses" className="plan-link">My courses</Link>.
-        </p>
-      ) : null}
-      {shop.plans.some((p) => p.offer && !p.offer.blocked) ? (
-        <Link href="/student/shop?tab=features" className="plan-link">
-          See other plans
-        </Link>
-      ) : null}
-    </section>
+    <Card className="me-plan">
+      <h2>Open for you</h2>
+      <ul>{opens.map((label) => <li key={label}><span aria-hidden><Check /></span>{label}</li>)}</ul>
+      {hasExtra(plan.features) ? <p>Some courses include more. See <Link href="/student/my-courses">My courses</Link>.</p> : null}
+      {shop.plans.some((p) => p.offer && !p.offer.blocked) ? <Link href="/student/shop?tab=features" className="hm-btn">See other plans</Link> : null}
+    </Card>
   );
 }
 
 export default function StudentProfile() {
-  const { user, updateProfileMutation, updateProfilePhotoMutation } = useAuth();
-  const { toast } = useToast();
-  const [isEditing, setIsEditing] = useState(false);
-  const [tab, setTab] = useState<"personal" | "security">(() =>
-    new URLSearchParams(window.location.search).get("tab") === "security" ? "security" : "personal",
-  );
-  const photoInputRef = useRef<HTMLInputElement>(null);
+  const { user } = useAuth();
+  const { data: shop } = useShop();
+  const signedIn = { enabled: !!user };
+  const enrolled = useQuery<Enrollment[]>({ queryKey: ["/api/enrollments/user"], ...signedIn });
+  const tried = useQuery<Attempt[]>({ queryKey: ["/api/exam-attempts/user"], ...signedIn });
+  const logs = useQuery<Log[]>({ queryKey: ["/api/activity-logs/user"], ...signedIn });
+  const exams = useQuery<{ id: number; title: string; examType: string }[]>({ queryKey: ["/api/exams"], ...signedIn });
+  const certs = useQuery<{ certificates?: { revokedAt: string | null }[] }>({ queryKey: ["/api/certificates/mine"], ...signedIn });
 
-  const { data: enrollments = [] } = useQuery<any[]>({
-    queryKey: ["/api/enrollments/user"],
-  });
-
-  const { data: examAttempts = [] } = useQuery<any[]>({
-    queryKey: ["/api/exam-attempts/user"],
-  });
-
-  const { data: certData } = useQuery<{ certificates?: any[] }>({
-    queryKey: ["/api/certificates/mine"],
-  });
-  const certCount = (certData?.certificates ?? []).filter((c: any) => !c.revokedAt).length;
-
-  const form = useForm<ProfileFormValues>({
-    resolver: zodResolver(profileSchema),
-    defaultValues: {
-      firstName: user?.firstName || "",
-      lastName: user?.lastName || "",
-      email: user?.email || "",
-      password: "",
-    },
-  });
-
-  useEffect(() => {
-    if (user && !isEditing) {
-      form.reset({
-        firstName: user.firstName || "",
-        lastName: user.lastName || "",
-        email: user.email || "",
-        password: "",
-      });
-    }
-  }, [user, isEditing, form]);
-
-  const onSubmit = (data: ProfileFormValues) => {
-    const updateData = { ...data };
-    if (!updateData.password || updateData.password.trim() === "") {
-      delete updateData.password;
-    }
-
-    updateProfileMutation.mutate(updateData, {
-      onSuccess: (updatedUser) => {
-        setIsEditing(false);
-        form.reset({
-          firstName: updatedUser.firstName || "",
-          lastName: updatedUser.lastName || "",
-          email: updatedUser.email || "",
-          password: "",
-        });
-        queryClient.invalidateQueries({ queryKey: ["/api/user"] });
-        toast({
-          title: "Profile updated successfully",
-          description: "Your profile information has been saved.",
-        });
-      },
-      onError: (error: any) => {
-        toast({
-          title: "Failed to update profile",
-          description: error?.message || "An error occurred while updating your profile.",
-          variant: "destructive",
-        });
-      },
-    });
-  };
-
-  const handleCancel = () => {
-    setIsEditing(false);
-    form.reset({
-      firstName: user?.firstName || "",
-      lastName: user?.lastName || "",
-      email: user?.email || "",
-      password: "",
-    });
-  };
-
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!["image/jpeg", "image/jpg", "image/png"].includes(file.type)) {
-      toast({
-        title: "Invalid file",
-        description: "Please choose a JPG or PNG image.",
-        variant: "destructive",
-      });
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      toast({
-        title: "File too large",
-        description: "Maximum photo size is 2MB.",
-        variant: "destructive",
-      });
-      return;
-    }
-    updateProfilePhotoMutation.mutate(file);
-    e.target.value = "";
-  };
-
-  if (!user) {
-    return (
-      <DashboardLayout>
-        <div className="dsh res">
-          <div className="res-list">
-            <DashSkeleton tall />
-          </div>
-        </div>
-      </DashboardLayout>
-    );
+  const parts = [enrolled, tried, exams, logs, certs];
+  if (!user || parts.some((p) => p.isLoading)) {
+    return <Page><div className="sp me" aria-busy><div className="sp-hero hm-wait" /><Card className="hm-wait">{null}</Card><Card className="sp-ex hm-wait">{null}</Card><Card className="me-plan hm-wait">{null}</Card></div></Page>;
   }
 
-  const photoSrc = getProfilePhotoSrc(user.profilePhoto);
-  const errors = form.formState.errors;
-  const saving = updateProfileMutation.isPending;
-  const uploading = updateProfilePhotoMutation.isPending;
-  const initials = `${user.firstName?.[0] ?? ""}${user.lastName?.[0] ?? ""}`.toUpperCase();
-
-  const actions = (saveLabel: string, SaveIcon: typeof CheckCircle2) =>
-    isEditing ? (
-      <div className="pfl-actions">
-        <button type="button" className="dsh-btn ghost" onClick={handleCancel} disabled={saving}>
-          Cancel
-        </button>
-        <button type="submit" className="dsh-btn lime" disabled={saving}>
-          {saving ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <SaveIcon size={16} aria-hidden />}
-          {saving ? "Saving..." : saveLabel}
-        </button>
-      </div>
-    ) : null;
+  const name = `${user.firstName} ${user.lastName}`.trim();
+  const courses = (enrolled.data ?? []).filter((e) => e.course);
+  const progress = courses.length ? average(courses.map((c) => Number(c.progress) || 0)) : null;
+  const since = courses.map((c) => c.enrolledAt).sort()[0];
+  // The attempts come without their exam.
+  const attempts = (tried.data ?? []).map((a) => ({ ...a, exam: a.exam ?? exams.data?.find((e) => e.id === a.examId) })).sort((a, b) => +new Date(b.startedAt) - +new Date(a.startedAt));
+  const scores = attempts.flatMap((a) => percentOf(a) ?? []);
+  const certificates = (certs.data?.certificates ?? []).filter((c) => !c.revokedAt).length;
+  // A lesson opened and finished again still counts once, on the first day.
+  const first = new Map<number | null, string>();
+  for (const l of logs.data ?? []) {
+    if (l.activityType !== "lesson_complete") continue;
+    const had = first.get(l.resourceId);
+    if (!had || +new Date(l.timestamp) < +new Date(had)) first.set(l.resourceId, l.timestamp);
+  }
+  const lessons = Array.from(first.values());
+  const plan = plans.find((p) => p.id === shop?.current);
+  const failed = parts.filter((p) => p.isError);
 
   return (
-    <DashboardLayout>
-      <div className="dsh res pfl">
-        <header className="res-head page-band">
-          <div>
-            <div className="res-crumb">
-              <MobileMenuButton />
-            </div>
-            <h1 className="res-title">
-              My profile
-            </h1>
+    <Page>
+      <div className="sp me">
+        <section className="sp-hero" aria-label={name}>
+          <MobileMenuButton />
+          <ProgressFace name={name} photo={user.profilePhoto} percent={progress}><PhotoButton /></ProgressFace>
+          <div className="sp-who">
+            <h1>{name}</h1>
+            <p><span>@{user.username}</span></p>
+            {since ? <div className="sp-tags"><span>Learning since {day(since, new Date(since).getFullYear() !== new Date().getFullYear())}</span></div> : null}
           </div>
-          {!isEditing ? (
-            <HeaderIconButton label="Edit profile" icon={<Edit2 strokeWidth={2.4} aria-hidden />} onClick={() => setIsEditing(true)} />
-          ) : (
-            <span className="res-chip amber pfl-editing">Editing</span>
+          <div className="sp-nums">
+            {enrolled.isError ? null : <div><b>{courses.length}</b><span>{courses.length === 1 ? "course" : "courses"}</span></div>}
+            {scores.length ? <div><b>{average(scores)}%</b><span>exam average</span></div> : null}
+            {certs.isError ? null : <div><b>{certificates}</b><span>{certificates === 1 ? "certificate" : "certificates"}</span></div>}
+          </div>
+          {plan ? (
+            <div className="sp-plan">
+              <PlanEmblem plan={plan.id} size={112} />
+              <b>{plan.label}</b>
+              <small>{shop!.currentUntil ? `until ${day(shop!.currentUntil)}` : plan.id === "basic" ? "comes with your course" : "with your courses"}</small>
+            </div>
+          ) : null}
+        </section>
+
+        <DetailsForm />
+        <Card className="sp-ex">
+          <h2>Exam scores</h2>
+          {tried.isError || exams.isError ? <div className="sp-none">Your exams did not load<button type="button" className="hm-btn" onClick={() => failed.forEach((p) => p.refetch())}>Try again</button></div> : <ExamScores attempts={attempts} />}
+        </Card>
+        <PlanCard />
+        <Card className="sp-act">
+          {logs.isError ? <div className="sp-none">Your lessons did not load<button type="button" className="hm-btn" onClick={() => failed.forEach((p) => p.refetch())}>Try again</button></div> : (
+            <>
+              <p><b>{lessons.length}</b>{lessons.length === 1 ? "lesson" : "lessons"} finished</p>
+              <LessonDays lessons={lessons} />
+            </>
           )}
-        </header>
-
-        <div className="sdt-grid">
-          <aside className="dsh-card sdt-profile pfl-card">
-            <div className="pfl-cover" aria-hidden />
-            <div className="pfl-hero">
-              <div className="pfl-avatar-wrap">
-                <Avatar className="pfl-avatar">
-                  {photoSrc ? <AvatarImage src={photoSrc} alt={`${user.firstName} ${user.lastName}`} /> : null}
-                  <AvatarFallback className="pfl-avatar-fb">{initials}</AvatarFallback>
-                </Avatar>
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept=".jpg,.jpeg,.png"
-                  className="hidden"
-                  onChange={handlePhotoChange}
-                />
-                <button
-                  type="button"
-                  className="pfl-verified pfl-camera"
-                  disabled={uploading}
-                  onClick={() => photoInputRef.current?.click()}
-                  aria-label="Change profile photo"
-                  title="Change photo (JPG or PNG, up to 2 MB)"
-                >
-                  {uploading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Camera size={14} aria-hidden />}
-                </button>
-              </div>
-              <strong>
-                {user.firstName} {user.lastName}
-              </strong>
-              <div className="pfl-tags">
-                <span className="res-chip violet">{user.role}</span>
-                <span className="pfl-handle">
-                  <AtSign size={13} aria-hidden />
-                  {user.username}
-                </span>
-              </div>
-            </div>
-            <MyPlan />
-          </aside>
-
-          <div className="sdt-main">
-            <div className="sdt-stats">
-              <div className="rpt-mini violet">
-                <span className="k">Courses</span>
-                <strong>{(enrollments as any[]).length}</strong>
-              </div>
-              <div className="rpt-mini cyan">
-                <span className="k">Exams taken</span>
-                <strong>{(examAttempts as any[]).length}</strong>
-              </div>
-              <div className="rpt-mini lime">
-                <span className="k">Certificates</span>
-                <strong>{certCount}</strong>
-              </div>
-            </div>
-
-            <div className="res-tabs" role="tablist" aria-label="Profile sections">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "personal"}
-                className={cn("res-pill", tab === "personal" && "on")}
-                onClick={() => setTab("personal")}
-              >
-                <User size={15} aria-hidden />
-                Personal info
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "security"}
-                className={cn("res-pill", tab === "security" && "on")}
-                onClick={() => setTab("security")}
-              >
-                <Shield size={15} aria-hidden />
-                Security
-              </button>
-            </div>
-
-            {tab === "personal" ? (
-              <form onSubmit={form.handleSubmit(onSubmit)} className="dsh-card rpt-card pfl-form">
-                <div className="rpt-card-head">
-                  <h2>
-                    Personal information
-                  </h2>
-                </div>
-                <div className="pfl-row">
-                  <label className="pfl-field">
-                    <span>First name</span>
-                    <input {...form.register("firstName")} disabled={!isEditing} autoComplete="given-name" />
-                    {errors.firstName ? <em>{errors.firstName.message}</em> : null}
-                  </label>
-                  <label className="pfl-field">
-                    <span>Last name</span>
-                    <input {...form.register("lastName")} disabled={!isEditing} autoComplete="family-name" />
-                    {errors.lastName ? <em>{errors.lastName.message}</em> : null}
-                  </label>
-                </div>
-                <label className="pfl-field">
-                  <span>
-                    <Mail size={14} aria-hidden /> Email
-                  </span>
-                  <input type="email" {...form.register("email")} disabled={!isEditing} autoComplete="email" />
-                  {errors.email ? <em>{errors.email.message}</em> : null}
-                </label>
-                {actions("Save changes", CheckCircle2)}
-              </form>
-            ) : (
-              <form onSubmit={form.handleSubmit(onSubmit)} className="dsh-card rpt-card pfl-form">
-                <div className="rpt-card-head">
-                  <h2>
-                    Change password
-                  </h2>
-                  <p>Leave blank to keep your current password.</p>
-                </div>
-                <label className="pfl-field">
-                  <span>
-                    <KeyRound size={14} aria-hidden /> New password
-                  </span>
-                  <input
-                    type="password"
-                    placeholder={isEditing ? "Leave blank to keep current password" : "••••••••"}
-                    {...form.register("password")}
-                    disabled={!isEditing}
-                    autoComplete="new-password"
-                  />
-                  {errors.password ? <em>{errors.password.message}</em> : null}
-                </label>
-                {isEditing ? (
-                  actions("Update password", Shield)
-                ) : (
-                  <div className="pfl-actions">
-                    <button type="button" className="dsh-btn lime" onClick={() => setIsEditing(true)}>
-                      <KeyRound size={16} aria-hidden />
-                      Change password
-                    </button>
-                  </div>
-                )}
-              </form>
-            )}
-          </div>
-        </div>
+        </Card>
+        <PasswordCard />
       </div>
-    </DashboardLayout>
+    </Page>
   );
 }

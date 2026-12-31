@@ -6,8 +6,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 import { UpgradeHint } from "@/components/shop/upgrade-hint";
 import { useStudentFeatures } from "@/hooks/use-student-features";
-import { getFirstName, getTimeGreeting } from "@/lib/greeting";
-import { getProfilePhotoSrc } from "@/lib/profile-photo";
 import { CourseHero } from "@/components/student-course/CourseHero";
 import { LessonActions } from "@/components/student-course/LessonActions";
 import { ModulePanel, type PanelModule } from "@/components/student-course/ModulePanel";
@@ -358,22 +356,12 @@ export default function StudentCourseDetails() {
   const kindLabel = kind === "video" ? "Video lesson" : kind === "quiz" ? "Quiz" : "Document";
   const kindTone = kind === "video" ? "cyan" : kind === "quiz" ? "violet" : "amber";
   const completed = activeLesson ? isLessonCompleted(activeLesson.id) : false;
-  const firstName = getFirstName(`${user?.firstName || ""} ${user?.lastName || ""}`.trim() || user?.username || "there");
-  const initials = `${user?.firstName?.charAt(0) || ""}${user?.lastName?.charAt(0) || ""}`.toUpperCase() || "U";
 
   return (
     <DashboardLayout>
       <div className="scp">
         <CourseHero
-          greeting={getTimeGreeting().text}
-          name={firstName}
-          photo={getProfilePhotoSrc(user?.profilePhoto)}
-          initials={initials}
           title={(course as any).title}
-          difficulty={(course as any).difficulty}
-          category={(course as any).category}
-          access={(course as any).isEnrollmentRequired ? "Restricted" : "Open"}
-          progress={enrollment ? calculateProgress() : null}
           tab={activeTab}
           onTab={setActiveTab}
         />

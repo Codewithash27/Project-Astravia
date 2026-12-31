@@ -1,17 +1,14 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BookOpen, Eye, Megaphone, Plus, Search, Trash2, Users, X } from "lucide-react";
-import DashboardLayout from "@/components/layout/dashboard-layout";
-import { DashSkeleton } from "@/components/dashboard/DashboardShell";
-import { FactLine } from "@/components/dashboard/fact-line";
+import { Check, Plus, Search, Send, Trash2 } from "lucide-react";
+import { MobileMenuButton } from "@/components/dashboard/mobile-menu-button";
 import { Person } from "@/components/dashboard/person";
-import { LoadFailed, PageHead, PageNote } from "@/components/dashboard/page-parts";
-import { ActionTooltip } from "@/components/ui/action-tooltip";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { HeaderIconButton } from "@/components/ui/header-icon-button";
-import { PanelDialog } from "@/components/ui/panel-dialog";
+import { Card } from "@/components/dashboard/student-cards";
+import DashboardLayout from "@/components/layout/dashboard-layout";
 import { TablePager } from "@/components/ui/table-pager";
+import { useAuth } from "@/hooks/use-auth";
 import { useClientPagination } from "@/hooks/use-client-pagination";
+import { useEscape } from "@/hooks/use-escape";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { wantsNew } from "@/lib/wants-new";
@@ -31,29 +28,145 @@ type Announcement = {
   read: number;
   createdAt: string;
 };
+type Student = { id: number; name: string; photo: string | null };
+type Reader = Student & { readAt: string | null };
 
 const KEY = "/api/admin/announcements";
-const AUDIENCES: { id: Audience; label: string }[] = [
-  { id: "all", label: "Everyone" },
-  { id: "batch", label: "A batch" },
-  { id: "course", label: "A course" },
-];
-const TABS: { id: Audience | "any"; label: string }[] = [
-  { id: "any", label: "All" },
-  { id: "all", label: "Everyone" },
-  { id: "batch", label: "Batches" },
-  { id: "course", label: "Courses" },
-];
-const ICON = { all: Megaphone, batch: Users, course: BookOpen };
-const KIND = { all: "Everyone", batch: "Batch", course: "Course" };
-const share = (read: number, sent: number) => (sent ? Math.round((read / sent) * 100) : 0);
+const TABS: [Audience | "any", string][] = [["any", "All"], ["all", "Everyone"], ["batch", "Batches"], ["course", "Courses"]];
+const SEND_TO: [Audience, string][] = [["all", "Everyone"], ["batch", "A batch"], ["course", "A course"]];
 const EMPTY = { title: "", body: "", audience: "all" as Audience, targetId: "" };
+/** Up to this many people are listed by name, more are shown as faces. */
+const NAMED = 4;
+/** Faces on show before "+13" opens the rest. */
+const FACES = 5;
 
-function Compose({ onClose }: { onClose: () => void }) {
+const refresh = () => queryClient.invalidateQueries({ queryKey: [KEY], exact: true });
+
+function Sender({ name, photo, big }: { name: string; photo?: string | null; big?: boolean }) {
+  const hue = Array.from(name).reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4;
+  return <span className={cn("fd-by", `c${hue}`, big && "big")}><Person name={name} photo={photo} /></span>;
+}
+
+/** Everyone who got it, the ones who opened it first. */
+function Readers({ item }: { item: Announcement }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const [everyone, setEveryone] = useState(false);
+  const { data, isError } = useQuery<Reader[]>({ queryKey: [`${KEY}/${item.id}/readers`], staleTime: 0 });
+  if (isError) return <p className="fd-line">Could not load who has read it.</p>;
+  if (!data) return null;
+  const people = [...data.filter((p) => p.readAt), ...data.filter((p) => !p.readAt)];
+  if (people.length <= NAMED) {
+    return (
+      <ul className="fd-names">
+        {people.map((p) => (
+          <li key={p.id}>
+            <span className={cn("fd-p", `c${p.id % 4}`, p.readAt && "yes")}><Person name={p.name} photo={p.photo} /></span>
+            <b title={p.name}>{p.name}</b>
+            <span>{p.readAt ? when(p.readAt) : "Not yet"}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  const who = people.find((p) => p.id === picked);
+  const left = people.filter((p) => !p.readAt).length;
+  return (
+    <>
+      <div className="fd-wall">
+        {(everyone || people.length <= FACES + 1 ? people : people.slice(0, FACES)).map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={cn("fd-p", `c${p.id % 4}`, p.readAt && "yes")}
+            aria-pressed={p.id === picked}
+            aria-label={`${p.name}, ${p.readAt ? "read" : "not read yet"}`}
+            title={p.name}
+            onClick={() => setPicked(p.id === picked ? null : p.id)}
+          >
+            <Person name={p.name} photo={p.photo} />
+            {p.readAt ? <i><Check strokeWidth={4} aria-hidden /></i> : null}
+          </button>
+        ))}
+        {everyone || people.length <= FACES + 1 ? null : (
+          <button type="button" className="fd-p" aria-label={`Show all ${people.length} students`} title="Show all" onClick={() => setEveryone(true)}>+{people.length - FACES}</button>
+        )}
+      </div>
+      <p className="fd-line" aria-live="polite">
+        {who ? (
+          <><b>{who.name}</b> {who.readAt ? `read it: ${when(who.readAt)}` : "has not read it yet"}</>
+        ) : left ? (
+          `${left} ${left === 1 ? "student has" : "students have"} not read it yet`
+        ) : (
+          "Everyone has read it"
+        )}
+      </p>
+    </>
+  );
+}
+
+/** The open announcement: the whole message, and who has read it. */
+function Open({ item: a, moved, onDeleted }: { item: Announcement; moved: boolean; onDeleted: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => apiRequest("DELETE", `${KEY}/${a.id}`),
+    onSuccess: async () => {
+      await refresh();
+      onDeleted();
+    },
+  });
+  const keep = useCallback(() => setAsking(false), []);
+  useEscape(asking, keep);
+  const by = a.by || "Deleted user";
+
+  return (
+    <article className={cn("fd-top", moved && "in")} aria-label={a.title}>
+      <div className="fd-msg">
+        <header>
+          <Sender name={by} photo={a.photo} big />
+          <p><b>{by}</b>{when(a.createdAt)}</p>
+          <span className="fd-to">{a.target}</span>
+        </header>
+        <h2>{a.title}</h2>
+        <div className="fd-body">{a.body}</div>
+      </div>
+      <div className="fd-read">
+        <p className="fd-n"><b>{a.read}</b> of {a.sent} read it</p>
+        <Readers item={a} />
+        {asking ? (
+          <div className="fd-ask" role="alertdialog" aria-label="Delete announcement">
+            <p>
+              <b>Delete this announcement?</b>
+              {remove.error ? remove.error.message : "It also goes from every student's notifications."}
+            </p>
+            <button type="button" className="fd-keep" autoFocus onClick={keep}>Keep it</button>
+            <button type="button" className="fd-del" disabled={remove.isPending} onClick={() => remove.mutate()}>{remove.isPending ? "Deleting" : "Delete"}</button>
+          </div>
+        ) : (
+          <button type="button" className="fd-bin" aria-label="Delete announcement" title="Delete announcement" onClick={() => setAsking(true)}>
+            <Trash2 aria-hidden />
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** A new announcement, written on the same card, next to the students who will get it. */
+function Compose({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
+  const { user } = useAuth();
   const { toast } = useToast();
   const [form, setForm] = useState(EMPTY);
+  const title = useRef<HTMLInputElement>(null);
   const { data: batches = [] } = useQuery<{ id: number; name: string }[]>({ queryKey: ["/api/batches"] });
   const { data: courses = [] } = useQuery<{ id: number; title: string }[]>({ queryKey: ["/api/courses"] });
+  const chosen = form.audience === "all" || !!form.targetId;
+  const { data: people } = useQuery<Student[]>({
+    queryKey: [`${KEY}/audience?audience=${form.audience}${form.audience === "all" ? "" : `&targetId=${form.targetId}`}`],
+    enabled: chosen,
+    staleTime: 0,
+  });
+  useEffect(() => title.current?.focus(), []);
+  useEscape(!form.title && !form.body, onClose);
 
   const send = useMutation({
     mutationFn: async () => {
@@ -61,292 +174,148 @@ function Compose({ onClose }: { onClose: () => void }) {
       return (await res.json()) as { sent: number };
     },
     onSuccess: async ({ sent }) => {
-      await queryClient.invalidateQueries({ queryKey: [KEY], exact: true });
+      await refresh();
       toast({ title: "Announcement sent", description: `${sent} ${sent === 1 ? "student" : "students"} will see it in Notifications.` });
-      onClose();
+      onSent();
     },
   });
-
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!send.isPending) send.mutate();
+  };
   const targets = form.audience === "batch" ? batches.map((b) => ({ id: b.id, name: b.name })) : courses.map((c) => ({ id: c.id, name: c.title }));
+  const me = `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim();
 
   return (
-    <PanelDialog
-      open
-      onClose={onClose}
-      title="New announcement"
-      description="Students see it in Notifications the next time they open the app."
-      action="Send"
-      onAction={() => send.mutate()}
-      busy={send.isPending}
-      error={send.error?.message}
-    >
-      <div className="pkg-field wide" role="group" aria-labelledby="ann-to">
-        <span id="ann-to">Send to</span>
-        <div className="seg-pick">
-          {AUDIENCES.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              aria-pressed={form.audience === a.id}
-              className={cn(form.audience === a.id && "on")}
-              onClick={() => setForm((f) => ({ ...f, audience: a.id, targetId: "" }))}
-            >
-              {a.label}
-            </button>
-          ))}
+    <form className="fd-top fd-write" aria-label="New announcement" onSubmit={submit}>
+      <div className="fd-msg">
+        <header>
+          <Sender name={me} photo={user?.profilePhoto} big />
+          <div className="fd-seg" role="group" aria-label="Send to">
+            {SEND_TO.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={form.audience === id} onClick={() => setForm((f) => ({ ...f, audience: id, targetId: "" }))}>{label}</button>
+            ))}
+          </div>
+          {form.audience === "all" ? null : (
+            <select required aria-label={form.audience === "batch" ? "Batch" : "Course"} value={form.targetId} onChange={(e) => setForm((f) => ({ ...f, targetId: e.target.value }))}>
+              <option value="">Choose one</option>
+              {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          )}
+        </header>
+        <input ref={title} aria-label="Title" placeholder="Title" required minLength={3} maxLength={120} autoComplete="off" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
+        <textarea aria-label="Message" placeholder="Write your message" required minLength={3} maxLength={2000} value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
+      </div>
+      <div className="fd-read">
+        <p className="fd-n" aria-live="polite">{!chosen ? "Choose who gets it" : people ? <><b>{people.length}</b> will get it</> : "Counting students"}</p>
+        <div className="fd-wall">
+          {chosen ? people?.map((p) => <span key={p.id} className={cn("fd-p yes", `c${p.id % 4}`)} title={p.name}><Person name={p.name} photo={p.photo} /></span>) : null}
+        </div>
+        {send.error ? <p className="fd-err" role="alert">{send.error.message}</p> : null}
+        <div className="fd-go">
+          <button type="button" className="fd-keep" onClick={onClose}>Cancel</button>
+          <button type="submit" disabled={send.isPending}>{send.isPending ? "Sending" : <>Send <Send aria-hidden /></>}</button>
         </div>
       </div>
-      {form.audience !== "all" ? (
-        <label className="pkg-field wide">
-          <span>{KIND[form.audience]}</span>
-          <select required value={form.targetId} onChange={(e) => setForm((f) => ({ ...f, targetId: e.target.value }))}>
-            <option value="">Choose one</option>
-            {targets.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
-      <label className="pkg-field wide">
-        <span>Title</span>
-        <input required minLength={3} maxLength={120} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
-      </label>
-      <label className="pkg-field wide">
-        <span>Message</span>
-        <textarea required minLength={3} maxLength={2000} rows={6} value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} />
-      </label>
-    </PanelDialog>
+    </form>
   );
 }
 
-type Reader = { id: number; name: string; photo: string | null; readAt: string | null };
-
-/** The full message, and who has opened it. */
-function Details({ item: a, onClose }: { item: Announcement; onClose: () => void }) {
-  const { data: people, isError } = useQuery<Reader[]>({ queryKey: [`${KEY}/${a.id}/readers`], staleTime: 0 });
-  const groups = [
-    { name: "Not read yet", people: people?.filter((p) => !p.readAt) ?? [] },
-    { name: "Read", people: people?.filter((p) => p.readAt) ?? [] },
-  ];
+function MessageCard({ item: a, onOpen }: { item: Announcement; onOpen: () => void }) {
+  const by = a.by || "Deleted user";
   return (
-    <Dialog open onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="ann-view max-h-[92vh] max-w-xl gap-0 overflow-y-auto rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)] [&>button.absolute]:hidden">
-        <header>
-          <div>
-            <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium leading-tight tracking-[-0.03em]">{a.title}</DialogTitle>
-            <DialogDescription className="mt-2 text-sm text-ui-dim">
-              {a.by || "Deleted user"} to {a.audience === "all" ? "all students" : a.target}, {when(a.createdAt)}
-            </DialogDescription>
-          </div>
-          <DialogClose className="crt-icon" aria-label="Close">
-            <X size={17} aria-hidden />
-          </DialogClose>
-        </header>
-        <p className="ann-body">{a.body}</p>
-        {isError ? <p className="ann-body">Could not load who has read it.</p> : null}
-        {groups.map((g) =>
-          g.people.length ? (
-            <section key={g.name}>
-              <h3>
-                {g.name} <span>{g.people.length}</span>
-              </h3>
-              <ul>
-                {g.people.map((p) => (
-                  <li key={p.id}>
-                    <Person name={p.name} photo={p.photo} />
-                    <span>{p.name}</span>
-                    {p.readAt ? <time dateTime={p.readAt}>{when(p.readAt)}</time> : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null,
-        )}
-      </DialogContent>
-    </Dialog>
+    <button type="button" className="fd-card" onClick={onOpen}>
+      <span className="fd-h">
+        <Sender name={by} photo={a.photo} />
+        <strong>{a.title}</strong>
+      </span>
+      <span className="fd-f">
+        <span>{by}, {when(a.createdAt).split(",")[0].replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}</span>
+        <span>{a.read} of {a.sent} read</span>
+      </span>
+    </button>
   );
 }
 
 export default function AdminAnnouncements() {
   const { data: list, isError, refetch } = useQuery<Announcement[]>({ queryKey: [KEY], staleTime: 0 });
   const [writing, setWriting] = useState(wantsNew);
-  const [viewing, setViewing] = useState<Announcement | null>(null);
-  const [removing, setRemoving] = useState<Announcement | null>(null);
   const [tab, setTab] = useState<Audience | "any">("any");
   const [search, setSearch] = useState("");
-
-  const remove = useMutation({
-    mutationFn: (id: number) => apiRequest("DELETE", `${KEY}/${id}`),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: [KEY], exact: true });
-      setRemoving(null);
-    },
-  });
+  const [openId, setOpenId] = useState<number | null>(null);
+  const top = useRef<HTMLDivElement>(null);
 
   const all = list ?? [];
   const term = search.trim().toLowerCase();
   const found = all.filter((a) => (tab === "any" || a.audience === tab) && (!term || `${a.title} ${a.body} ${a.target} ${a.by}`.toLowerCase().includes(term)));
-  const { page, setPage, pageCount, pageSize, total, pageItems } = useClientPagination(found);
-  const sent = all.reduce((sum, a) => sum + a.sent, 0);
-  const read = all.reduce((sum, a) => sum + a.read, 0);
+  const open = found.find((a) => a.id === openId) ?? found[0];
+  const { page, setPage, pageCount, pageSize, total, pageItems } = useClientPagination(found.filter((a) => a !== open), 6);
+
+  /** Back to the newest one of what is on show. */
+  const reset = () => {
+    setOpenId(null);
+    setPage(1);
+  };
+  const close = useCallback(() => setWriting(false), []);
+  const show = (id: number) => {
+    setOpenId(id);
+    setWriting(false);
+    top.current?.scrollIntoView({ block: "nearest" });
+  };
 
   return (
     <DashboardLayout>
-      <div className="dsh res">
-        <PageHead title="Announcements">
-          <div className="uex-tools">
-            <HeaderIconButton label="New announcement" icon={<Plus strokeWidth={2.4} aria-hidden />} onClick={() => setWriting(true)} />
-          </div>
+      <div className="hm barred fd-page" ref={top}>
+        <header className="hm-top co-top tp-bar">
+          <MobileMenuButton />
+          <h1>Announcements</h1>
           {all.length ? (
-            <FactLine
-              items={[
-                [all.length, "sent"],
-                [`${share(read, sent)}%`, "read"],
-              ]}
-            />
-          ) : null}
-        </PageHead>
-        {isError && !list ? (
-          <LoadFailed what="announcements" retry={() => refetch()} />
-        ) : (
-          <section className="dsh-card dt-card">
-            <div className="cmt-card-head">
-              <div className="crt-tabs" role="group" aria-label="Filter by who it was sent to">
-                {TABS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    aria-pressed={tab === t.id}
-                    className={cn(tab === t.id && "on")}
-                    onClick={() => {
-                      setTab(t.id);
-                      setPage(1);
-                    }}
-                  >
-                    {t.label}
+            <>
+              <div className="tp-tabs" role="group" aria-label="Who it was sent to">
+                {TABS.map(([id, label]) => (
+                  <button key={id} type="button" aria-pressed={id === tab} onClick={() => { setTab(id); setWriting(false); reset(); }}>
+                    {label}<span>{id === "any" ? all.length : all.filter((a) => a.audience === id).length}</span>
                   </button>
                 ))}
               </div>
-              <label className="res-search crt-search">
-                <Search strokeWidth={2} aria-hidden />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="Search announcements..."
-                  aria-label="Search announcements"
-                />
+              <label className="tp-find">
+                <Search aria-hidden />
+                <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); reset(); }} placeholder="Search" aria-label="Search announcements" />
               </label>
-            </div>
-            {!list ? (
-              <div className="res-list">
-                <DashSkeleton />
+            </>
+          ) : null}
+          <button type="button" className="ha-add" aria-label="New announcement" title="New announcement" onClick={() => setWriting(true)}>
+            <Plus strokeWidth={2.4} aria-hidden />
+          </button>
+        </header>
+        {isError && !list ? (
+          <Card className="hm-note">
+            <h2>The announcements did not load</h2>
+            <p>Check your connection and try again.</p>
+            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+          </Card>
+        ) : (
+          <div className="fd" aria-busy={!list}>
+            {writing ? (
+              <Compose onClose={close} onSent={() => { setWriting(false); setTab("any"); setSearch(""); reset(); }} />
+            ) : open ? (
+              <Open key={open.id} item={open} moved={openId !== null} onDeleted={reset} />
+            ) : list ? (
+              <div className="tp-none">
+                <p>{term ? "No announcement matches this search." : all.length ? "No announcements here." : "Nothing sent yet."}</p>
+                {all.length ? null : <button type="button" className="hm-btn" onClick={() => setWriting(true)}>Write the first one</button>}
               </div>
-            ) : found.length === 0 ? (
-              all.length ? (
-                <PageNote title="Nothing found" text="No announcement matches your search or filter." />
-              ) : (
-                <PageNote title="Nothing sent yet" text="Tell everyone, one batch or one course about a holiday or a class change.">
-                  <button type="button" className="dsh-btn lime" onClick={() => setWriting(true)}>
-                    <Plus size={16} strokeWidth={2.4} aria-hidden />
-                    New announcement
-                  </button>
-                </PageNote>
-              )
             ) : (
-              <table className="dt">
-                <thead className="sr-only">
-                  <tr>
-                    <th scope="col">Announcement</th>
-                    <th scope="col" className="mid">Sent to</th>
-                    <th scope="col" className="lo">Sent</th>
-                    <th scope="col" className="mid">Read by</th>
-                    <th scope="col" className="act">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pageItems.map((a) => {
-                    const Icon = ICON[a.audience];
-                    return (
-                      <tr key={a.id}>
-                        <td>
-                          <button type="button" className="bat-name" onClick={() => setViewing(a)}>
-                            <span className="bat-avatar">
-                              <Icon size={18} aria-hidden />
-                            </span>
-                            <span>
-                              <strong>{a.title}</strong>
-                              <small className="dt-line">{a.body}</small>
-                              <small className="dt-phone">
-                                {a.target}, {a.read} of {a.sent} read
-                              </small>
-                            </span>
-                          </button>
-                        </td>
-                        <td className="mid">
-                          <b>{a.target}</b>
-                          {a.audience === "all" ? null : <small>{KIND[a.audience]}</small>}
-                        </td>
-                        <td className="lo">
-                          <b className="nw">{when(a.createdAt)}</b>
-                          <small>{a.by || "Deleted user"}</small>
-                        </td>
-                        <td className="mid">
-                          <div className="prog">
-                            <b>
-                              {a.read} of {a.sent} read
-                            </b>
-                            <div className="rpt-track">
-                              <i style={{ width: `${share(a.read, a.sent)}%` }} />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="act">
-                          <span>
-                            <ActionTooltip label="View details" className="course-tip">
-                              <button type="button" className="crt-icon" aria-label={`View ${a.title}`} onClick={() => setViewing(a)}>
-                                <Eye size={16} aria-hidden />
-                              </button>
-                            </ActionTooltip>
-                            <ActionTooltip label="Delete" className="course-tip">
-                              <button type="button" className="crt-icon danger" aria-label={`Delete ${a.title}`} onClick={() => setRemoving(a)}>
-                                <Trash2 size={16} aria-hidden />
-                              </button>
-                            </ActionTooltip>
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="fd-wait hm-wait" />
             )}
-            {list ? (
-              <TablePager page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun={total === 1 ? "announcement" : "announcements"} onPage={setPage} />
+            {pageItems.length ? (
+              <div className="fd-more">
+                {pageItems.map((a) => <MessageCard key={a.id} item={a} onOpen={() => show(a.id)} />)}
+              </div>
             ) : null}
-          </section>
+            <TablePager page={page} pageCount={pageCount} pageSize={pageSize} total={total} noun="other announcements" onPage={setPage} />
+          </div>
         )}
-        {writing ? <Compose onClose={() => setWriting(false)} /> : null}
-        {viewing ? <Details item={viewing} onClose={() => setViewing(null)} /> : null}
-        <PanelDialog
-          open={!!removing}
-          onClose={() => {
-            remove.reset();
-            setRemoving(null);
-          }}
-          title="Delete announcement?"
-          description={`"${removing?.title ?? ""}" will also disappear from every student's notifications.`}
-          action="Delete"
-          danger
-          onAction={() => removing && remove.mutate(removing.id)}
-          busy={remove.isPending}
-          error={remove.error?.message}
-        />
       </div>
     </DashboardLayout>
   );

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { BookOpen, CalendarDays, ClipboardCheck, IndianRupee, Mail, Phone, Trash2, Users, X } from "lucide-react";
 import { CourseCover } from "@/components/courses/course-cover";
@@ -6,6 +6,7 @@ import { Person } from "@/components/dashboard/person";
 import { PlanEmblem } from "@/components/plans/plan-emblem";
 import { ActionTooltip } from "@/components/ui/action-tooltip";
 import { TablePager } from "@/components/ui/table-pager";
+import { useRowsThatFit } from "@/hooks/use-rows-that-fit";
 import { cn } from "@/lib/utils";
 import { plans, type PlanId } from "@shared/plans";
 
@@ -41,8 +42,6 @@ export function Segments({ percent, parts }: { percent: number; parts: number })
 }
 
 /** Rows on one page. The stylesheet shares the height of the card between this many. */
-const PAGE = 10;
-
 export function StudentTable({ rows, selected, onPick, onCourses, onDelete }: {
   rows: StudentRow[];
   selected: StudentRow | undefined;
@@ -51,17 +50,17 @@ export function StudentTable({ rows, selected, onPick, onCourses, onDelete }: {
   onDelete: (s: StudentRow) => void;
 }) {
   const [at, setAt] = useState(1);
-  const scroll = useRef<HTMLDivElement>(null);
-  const last = Math.max(1, Math.ceil(rows.length / PAGE));
+  const { scroll, rows: size, style } = useRowsThatFit();
+  const last = Math.max(1, Math.ceil(rows.length / size));
   const page = Math.min(at, last);
-  const from = (page - 1) * PAGE;
+  const from = (page - 1) * size;
   const go = (to: number) => {
     setAt(to);
     scroll.current?.scrollTo(0, 0);
   };
   return (
     <>
-    <div className="tp-scroll" ref={scroll}>
+    <div className="tp-scroll" ref={scroll} style={style}>
       <table className="tp-table">
         <thead>
           <tr>
@@ -73,7 +72,7 @@ export function StudentTable({ rows, selected, onPick, onCourses, onDelete }: {
           </tr>
         </thead>
         <tbody>
-          {rows.slice(from, from + PAGE).map((s) => {
+          {rows.slice(from, from + size).map((s) => {
             const [course, second] = s.courses;
             const name = nameOf(s);
             return (
@@ -118,7 +117,7 @@ export function StudentTable({ rows, selected, onPick, onCourses, onDelete }: {
         </tbody>
       </table>
     </div>
-    <TablePager page={page} pageCount={last} pageSize={PAGE} total={rows.length} noun={rows.length === 1 ? "student" : "students"} onPage={go} always />
+    <TablePager page={page} pageCount={last} pageSize={size} total={rows.length} noun={rows.length === 1 ? "student" : "students"} onPage={go} always />
     </>
   );
 }
@@ -139,8 +138,8 @@ export function StudentSide({ student: s, onClose, onCourses, onDelete }: { stud
     <section className="hm-card bt-side tp-side" aria-label={nameOf(s)}>
       <div className="bt-hd k1">
         <Person name={nameOf(s)} photo={s.photo} />
+        {s.plan ? <span className="tp-badge"><PlanEmblem plan={s.plan.id} size={54} />{planName(s.plan.id)}</span> : null}
         <h2>{nameOf(s)}</h2>
-        {s.plan ? <span className="tp-badge"><PlanEmblem plan={s.plan.id} size={62} />{planName(s.plan.id)}</span> : null}
         <button type="button" className="bt-x" aria-label="Close" title="Close" onClick={onClose}><X aria-hidden /></button>
       </div>
       <div className="bt-in">

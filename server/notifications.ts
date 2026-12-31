@@ -163,6 +163,24 @@ export function registerNotificationRoutes(app: Express) {
     }
   });
 
+  /** Who would get an announcement, shown while it is being written. */
+  app.get("/api/admin/announcements/audience", requireAdmin, async (req, res) => {
+    const to = z.object({ audience: z.enum(["all", "batch", "course"]), targetId: z.coerce.number().int().positive().optional() }).safeParse(req.query);
+    if (!to.success || (to.data.audience !== "all" && !to.data.targetId)) return res.status(400).json({ message: "Pick who should get it" });
+    try {
+      const ids = await studentsIn(req.user!.tenantId, to.data.audience, to.data.targetId ?? null);
+      if (!ids.length) return res.json([]);
+      const rows = await db
+        .select({ id: users.id, first: users.firstName, last: users.lastName, photo: users.profilePhoto })
+        .from(users)
+        .where(inArray(users.id, ids))
+        .orderBy(asc(users.firstName));
+      res.json(rows.map(({ first, last, ...r }) => ({ ...r, name: `${first} ${last}`.trim() })));
+    } catch (error) {
+      fail(res, "audience", error);
+    }
+  });
+
   app.post("/api/admin/announcements", requireAdmin, async (req, res) => {
     const parsed = announcementBody.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: parsed.error.errors[0].message });

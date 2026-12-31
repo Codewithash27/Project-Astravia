@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { RotateCcw, Trash2, X } from "lucide-react";
 import { CourseCover, courseTone } from "@/components/courses/course-cover";
 import { Person } from "@/components/dashboard/person";
 import { TablePager } from "@/components/ui/table-pager";
+import { useRowsThatFit } from "@/hooks/use-rows-that-fit";
 import { cn } from "@/lib/utils";
 import { examPhase } from "@shared/exam-window";
 
@@ -66,7 +67,7 @@ function TakenBy({ took, waiting, of }: { took: Student[]; waiting: number; of: 
   );
 }
 
-function Ring({ value }: { value: number }) {
+export function Ring({ value }: { value: number }) {
   return (
     <span className="ex-ring">
       <svg viewBox="0 0 52 52" aria-hidden>
@@ -78,21 +79,19 @@ function Ring({ value }: { value: number }) {
   );
 }
 
-const PAGE = 10;
-
 export function ExamTable({ rows, now, selected, onPick }: { rows: ExamRow[]; now: number; selected: ExamRow | undefined; onPick: (e: ExamRow) => void }) {
   const [at, setAt] = useState(1);
-  const scroll = useRef<HTMLDivElement>(null);
-  const last = Math.max(1, Math.ceil(rows.length / PAGE));
+  const { scroll, rows: size, style } = useRowsThatFit();
+  const last = Math.max(1, Math.ceil(rows.length / size));
   const page = Math.min(at, last);
-  const from = (page - 1) * PAGE;
+  const from = (page - 1) * size;
   const go = (to: number) => {
     setAt(to);
     scroll.current?.scrollTo(0, 0);
   };
   return (
     <>
-      <div className="tp-scroll" ref={scroll}>
+      <div className="tp-scroll" ref={scroll} style={style}>
         <table className="tp-table">
           <thead>
             <tr>
@@ -104,7 +103,7 @@ export function ExamTable({ rows, now, selected, onPick }: { rows: ExamRow[]; no
             </tr>
           </thead>
           <tbody>
-            {rows.slice(from, from + PAGE).map((e) => {
+            {rows.slice(from, from + size).map((e) => {
               const state = stateOf(e, now);
               const { took, waiting, average } = results(e);
               return (
@@ -127,14 +126,12 @@ export function ExamTable({ rows, now, selected, onPick }: { rows: ExamRow[]; no
           </tbody>
         </table>
       </div>
-      <TablePager page={page} pageCount={last} pageSize={PAGE} total={rows.length} noun={rows.length === 1 ? "exam" : "exams"} onPage={go} always />
+      <TablePager page={page} pageCount={last} pageSize={size} total={rows.length} noun={rows.length === 1 ? "exam" : "exams"} onPage={go} always />
     </>
   );
 }
 
-const NOT_MARKED = { none: "Not yet", started: "Started", waiting: "To check", marked: "" };
-
-/** The exam that is picked: how each student did, and what can be done with it. */
+/** The exam that is picked: who took it, who is left, and what can be done with it. */
 export function ExamSide({ exam: e, now, saving, onClose, onShow, onEdit, onRetake, onDelete }: {
   exam: ExamRow;
   now: number;
@@ -145,27 +142,41 @@ export function ExamSide({ exam: e, now, saving, onClose, onShow, onEdit, onReta
   onRetake: () => void;
   onDelete: () => void;
 }) {
-  const { all, average, waiting } = results(e);
+  const { all, took, average, waiting } = results(e);
+  const left = all.filter((s) => !took.includes(s));
   const phase = examPhase(e, now);
   const soon = average === null && !waiting && phase === "soon";
   return (
-    <section className="hm-card bt-side tp-side" aria-label={e.title}>
+    <section className="hm-card bt-side tp-side ex-box" aria-label={e.title}>
       <div className={cn("bt-hd", `k${courseTone(e.course ?? { id: e.courseId, thumbnail: null })}`, average === null && "none")}>
         <h2>{e.title}</h2>
         <b>{average !== null ? `${average}%` : waiting ? `${waiting} to check` : soon ? `Opens ${day(e.opensAt!)}` : "Nobody has taken it yet"}</b>
         {average !== null ? <p>average score</p> : soon ? <p>at {hour(e.opensAt!)}</p> : null}
         <button type="button" className="bt-x" aria-label="Close" title="Close" onClick={onClose}><X aria-hidden /></button>
       </div>
-      <div className="bt-in">
-        <ul tabIndex={0} aria-label="Students">
-          {all.map((s) => (
-            <li key={s.id}>
-              <Face student={s} />
-              <div><p><span>{s.name}</span>{percent(s) === null ? <b className="no">{NOT_MARKED[s.state]}</b> : <b>{percent(s)}% <em>{s.score}/{s.of}</em></b>}</p>{percent(s) === null ? null : <span className="ex-bar" aria-hidden><i style={{ width: `${percent(s)}%` }} /></span>}</div>
-            </li>
-          ))}
-          {all.length ? null : <li>Nobody is in this course yet.</li>}
-        </ul>
+      <div className="bt-in" tabIndex={0} role="group" aria-label="Students and details">
+        {took.length ? (
+          <>
+            <h3>Taken<span>{took.length}</span></h3>
+            <ul>
+              {took.map((s) => (
+                <li key={s.id}>
+                  <Face student={s} />
+                  <div><p><span>{s.name}</span>{percent(s) === null ? <b className="no">To check</b> : <b>{percent(s)}% <em>{s.score}/{s.of}</em></b>}</p>{percent(s) === null ? null : <span className="ex-bar" aria-hidden><i style={{ width: `${percent(s)}%` }} /></span>}</div>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {left.length ? (
+          <>
+            <h3>Not taken yet<span>{left.length}</span></h3>
+            <ul className="ex-left">
+              {left.map((s) => <li key={s.id}><Face student={s} /><span>{s.name}{s.state === "started" ? <small>Started</small> : null}</span></li>)}
+            </ul>
+          </>
+        ) : null}
+        {all.length ? null : <p className="ex-empty">Nobody is in this course yet.</p>}
         <dl>
           <div><dt>Time</dt><dd>{e.duration} min</dd></div>
           <div><dt>Type</dt><dd>{e.examType === "mcq" ? "MCQ, marked by itself" : "Written, marked by you"}</dd></div>

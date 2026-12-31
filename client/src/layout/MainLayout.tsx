@@ -66,21 +66,19 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const syncedDash = location === "/" || location.startsWith("/admin/dashboard");
   const studentRoster =
     location === "/admin/students" || location.startsWith("/admin/students/");
-  const courseLibrary =
-    location === "/student/my-courses";
   const coursePlayer = /^\/student\/my-courses\/\d+/.test(location);
-  const dashHome = syncedDash || location === "/student/dashboard" || location === "/admin/students" || location === "/admin/courses" || location === "/admin/batches" || location === "/admin/exams" || location === "/admin/grading";
+  const dashHome = syncedDash || location === "/student/dashboard" || location === "/student/my-courses" || location === "/student/profile" || studentRoster || location === "/admin/courses" || location === "/admin/batches" || location === "/admin/exams" || location === "/admin/grading" || location === "/admin/profile" || location === "/admin/packages" || location === "/admin/announcements";
   const studentResults = studentRoster ||
     location === "/student/results" || location === "/student/upcoming-exams" ||
     location.startsWith("/admin/batches/") || location === "/admin/reports" ||
-    /^\/admin\/courses\/\d+\/progress$/.test(location) || location === "/admin/profile" ||
-    location === "/student/profile" || location === "/student/ai-assistant" || location === "/admin/course-materials" ||
+    /^\/admin\/courses\/\d+\/progress$/.test(location) ||
+    location === "/student/ai-assistant" || location === "/admin/course-materials" ||
     location === "/student/certificates" || location === "/student/shop" || location === "/admin/certificates" ||
-    location === "/admin/packages" || location === "/admin/announcements" || location === "/student/notifications" ||
+    location === "/student/notifications" ||
     location === "/student/practice" || location === "/student/study-plan" || /^\/discussions(\/|$)/.test(location);
   const aiChat = location === "/student/ai-assistant";
-  const flushDark = courseLibrary || coursePlayer || dashHome || studentResults;
-  const darkShell = syncedDash || courseLibrary;
+  const flushDark = coursePlayer || dashHome || studentResults;
+  const darkShell = syncedDash;
   const initials =
     `${user?.firstName?.charAt(0) || ""}${user?.lastName?.charAt(0) || ""}`.toUpperCase() ||
     "U";
@@ -226,9 +224,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
           <div
             className={cn(
               "w-full min-w-0",
-              courseLibrary
-                ? "course-library"
-                : coursePlayer
+              coursePlayer
                   ? "scp-shell"
                   : dashHome
                     ? "dash-home"

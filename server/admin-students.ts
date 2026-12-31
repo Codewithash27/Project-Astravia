@@ -1,7 +1,7 @@
 /** The admin's list of students, with what the page shows about each: courses, plan, payments, last exam. */
 import type { Express } from "express";
 import { and, asc, desc, eq, isNotNull, ne } from "drizzle-orm";
-import { batchEnrollments, batches, courses, enrollments, examAttempts, exams, orders, users } from "@shared/schema";
+import { batchEnrollments, batches, courses, enrollments, examAttempts, exams, lessonProgress, orders, users } from "@shared/schema";
 import { db } from "./db";
 import { studentPlans } from "./feature-access";
 import { requireAdmin } from "./guards";
@@ -69,6 +69,23 @@ export function registerAdminStudentRoutes(app: Express) {
     } catch (error) {
       console.error("[admin-students]", error);
       res.status(500).json({ message: "The students did not load. Please try again." });
+    }
+  });
+
+  // When each lesson was finished, for the calendar on the student's page.
+  app.get("/api/admin/students/:id/lessons", requireAdmin, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) return res.status(400).json({ message: "Wrong student" });
+      const rows = await db
+        .select({ at: lessonProgress.completedAt })
+        .from(lessonProgress)
+        .innerJoin(users, eq(users.id, lessonProgress.userId))
+        .where(and(eq(users.id, id), eq(users.tenantId, req.user!.tenantId), eq(users.role, "student"), eq(lessonProgress.completed, true)));
+      res.json(rows.map((r) => r.at));
+    } catch (error) {
+      console.error("[admin-students]", error);
+      res.status(500).json({ message: "The lessons did not load. Please try again." });
     }
   });
 }

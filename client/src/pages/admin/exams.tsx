@@ -20,6 +20,7 @@ import {
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { wantsNew } from "@/lib/wants-new";
 import { useEscape } from "@/hooks/use-escape";
+import { useOpenFirst } from "@/hooks/use-open-first";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 
@@ -142,41 +143,50 @@ export default function AdminExams() {
     .sort((a, b) => ORDER.indexOf(stateOf(a, now)) - ORDER.indexOf(stateOf(b, now)) || b.id - a.id);
   const open = rows.find((e) => e.id === openId);
 
+  const home = useOpenFirst(exams && rows, tab, setOpenId);
+
+  // The menu already names the page, so the title only shows on a phone and the tabs stand with the list.
+  const bar = (
+    <header className="hm-top co-top tp-bar">
+      <MobileMenuButton />
+      <h1>Exams</h1>
+      {exams?.length ? (
+        <>
+          <div className="tp-tabs" role="group" aria-label="Which exams">
+            {TABS.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={id === tab} onClick={() => setTab(id)}>
+                {label}<span>{id === "all" ? exams.length : exams.filter((e) => stateOf(e, now) === id).length}</span>
+              </button>
+            ))}
+          </div>
+          <label className="tp-find">
+            <Search aria-hidden />
+            <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search exams" />
+          </label>
+        </>
+      ) : null}
+      <button type="button" className="ha-add" aria-label="Add an exam" title="Add an exam" onClick={handleCreateExam}>
+        <Plus strokeWidth={2.4} aria-hidden />
+      </button>
+    </header>
+  );
+
   return (
     <DashboardLayout>
-      <div className="hm">
-        <header className="hm-top co-top">
-          <MobileMenuButton />
-          <h1>Exams</h1>
-          {exams?.length ? (
-            <>
-              <div className="tp-tabs" role="group" aria-label="Which exams">
-                {TABS.map(([id, label]) => (
-                  <button key={id} type="button" aria-pressed={id === tab} onClick={() => setTab(id)}>
-                    {label}<span>{id === "all" ? exams.length : exams.filter((e) => stateOf(e, now) === id).length}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="tp-find">
-                <Search aria-hidden />
-                <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search" aria-label="Search exams" />
-              </label>
-            </>
-          ) : null}
-          <button type="button" className="ha-add" aria-label="Add an exam" title="Add an exam" onClick={handleCreateExam}>
-            <Plus strokeWidth={2.4} aria-hidden />
-          </button>
-        </header>
-
+      <div className="hm barred" ref={home}>
         {isError && !exams ? (
-          <Card className="hm-note">
-            <h2>The exams did not load</h2>
-            <p>Check your connection and try again.</p>
-            <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
-          </Card>
+          <>
+            {bar}
+            <Card className="hm-note">
+              <h2>The exams did not load</h2>
+              <p>Check your connection and try again.</p>
+              <button type="button" className="hm-btn" onClick={() => refetch()}>Try again</button>
+            </Card>
+          </>
         ) : (
           <div className={cn("tp-grid ex", !open && "alone", rows.length < 7 && "few")} aria-busy={!exams}>
             <Card className={cn("tp-card", !exams && "hm-wait")}>
+              {bar}
               {!exams ? null : rows.length ? (
                 <ExamTable key={`${tab}|${term}`} rows={rows} now={now} selected={open} onPick={(e) => setOpenId(e.id === open?.id ? null : e.id)} />
               ) : (

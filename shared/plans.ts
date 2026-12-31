@@ -2,7 +2,7 @@ import { ASSISTANT } from "./brand";
 
 /**
  * Courses and plans are sold separately. A course opens its lessons; a plan adds features to every course
- * the student has. Spark comes free with any course, Flow and Elite are sold.
+ * the student has. Spark comes with any course, Flow and Elite are sold.
  *
  * Batches (and packages sold before this split) can also carry features of their own, for their courses only.
  */

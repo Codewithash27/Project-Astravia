@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronUp, Lock } from "lucide-react";
+import { Check, ChevronDown, Lock } from "lucide-react";
 import { LessonRow } from "./LessonRow";
 
 export type PanelLesson = {
@@ -60,27 +60,30 @@ export function ModuleRow({
         <span className="scp-num">{index}</span>
         <span className="scp-mod-title">{title}</span>
         {complete ? <Check className="scp-check" strokeWidth={2.4} aria-hidden /> : null}
-        {open ? <ChevronUp strokeWidth={2} aria-hidden /> : <ChevronDown strokeWidth={2} aria-hidden />}
+        <ChevronDown className="scp-turn" strokeWidth={2} aria-hidden />
       </button>
-      {open ? (
-        <div className="scp-lessons">
-          {lessons.length === 0 ? (
-            <p className="scp-empty">No lessons yet</p>
-          ) : (
-            lessons.map((lesson) => (
-              <LessonRow
-                key={lesson.id}
-                title={lesson.title}
-                contentType={lesson.contentType || "text"}
-                current={lesson.id === activeLessonId}
-                complete={lesson.completed}
-                locked={lesson.locked}
-                onSelect={() => onSelectLesson(lesson.id)}
-              />
-            ))
-          )}
+      {/* Always there, so it can slide open and shut */}
+      <div className={open ? "scp-fold open" : "scp-fold"}>
+        <div>
+          <div className="scp-lessons">
+            {lessons.length === 0 ? (
+              <p className="scp-empty">No lessons yet</p>
+            ) : (
+              lessons.map((lesson) => (
+                <LessonRow
+                  key={lesson.id}
+                  title={lesson.title}
+                  contentType={lesson.contentType || "text"}
+                  current={lesson.id === activeLessonId}
+                  complete={lesson.completed}
+                  locked={lesson.locked}
+                  onSelect={() => onSelectLesson(lesson.id)}
+                />
+              ))
+            )}
+          </div>
         </div>
-      ) : null}
+      </div>
     </article>
   );
 }

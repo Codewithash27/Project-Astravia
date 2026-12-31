@@ -46,7 +46,7 @@ type Student = {
   education: string;
   college: string;
   year: string;
-  /** Spark comes free with a course. Flow and Elite are bought: days since payment, 30 days long. */
+  /** Spark comes with a course. Flow and Elite are bought: days since payment, 30 days long. */
   tier: "Spark" | "Flow" | "Elite";
   paid?: number;
   pay: "upi" | "card" | "netbanking" | "wallet";
@@ -111,8 +111,8 @@ const STUDENTS: Student[] = [
 ];
 
 const PLANS = {
-  Flow: { price: 499, features: ["exams", "certificate", "practice"] as const },
-  Elite: { price: 999, features: null },
+  Flow: { price: 2499, features: ["exams", "certificate", "practice"] as const },
+  Elite: { price: 3999, features: null },
 };
 
 const WRITTEN = [

@@ -194,7 +194,7 @@ function Features({ shop }: { shop: Shop }) {
       : included || (offer?.blocked ?? false)
         ? "You already have everything in this plan."
         : !offer
-          ? "Comes free with every course. Nothing to buy."
+          ? "Comes with every course. Nothing more to buy."
           : offer.upgrade
             ? `The ${inr(offer.upgrade.credit)} you paid is taken off${offer.upgrade.until ? `, and it still ends on ${day(offer.upgrade.until)}` : ""}.`
             : needsCourse
@@ -243,7 +243,7 @@ function Features({ shop }: { shop: Shop }) {
                 role="radio"
                 aria-checked={p === plan}
                 tabIndex={p === plan ? 0 : -1}
-                aria-label={`${label}, ${yours ? "your plan" : has(p) ? "included in your plan" : p.offer ? inr(price(p)) : "free with a course"}. ${rows.map((r) => r.say(p)).join(", ")}.`}
+                aria-label={`${label}, ${yours ? "your plan" : has(p) ? "included in your plan" : p.offer ? inr(price(p)) : "comes with a course"}. ${rows.map((r) => r.say(p)).join(", ")}.`}
                 className={cn(p === plan && "on")}
                 onClick={() => setPicked(p.id)}
               >
@@ -254,7 +254,7 @@ function Features({ shop }: { shop: Shop }) {
                   <b>{label}</b>
                   <small>{SUITS[p.id]}</small>
                   <i>
-                    {yours ? <em>Yours</em> : has(p) ? <em>Included</em> : p.offer ? <strong>{inr(price(p))}</strong> : <em>Free</em>}
+                    {yours ? <em>Yours</em> : has(p) ? <em>Included</em> : p.offer ? <strong>{inr(price(p))}</strong> : <em>With a course</em>}
                     {!has(p) && was && was > price(p) ? <s>{inr(was)}</s> : null}
                   </i>
                 </span>

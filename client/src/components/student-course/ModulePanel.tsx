@@ -24,11 +24,29 @@ type ModulePanelProps = {
 
 const COLLAPSED = 72;
 const WINDOW_AT = 40;
+/** A little longer than the slide of a module (.scp-fold). */
+const SLIDE_MS = 340;
+
+/** Brings a module into sight inside the list, without moving the page. */
+function reveal(list: HTMLElement, moduleId: number) {
+  const row = list.querySelector<HTMLElement>(`[data-module="${moduleId}"]`);
+  if (!row) return;
+  const box = list.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  const above = at.top - box.top;
+  const below = at.bottom - box.bottom;
+  if (above >= 0 && below <= 0) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  list.scrollTo({
+    top: list.scrollTop + (above < 0 ? above : Math.min(above, below)),
+    behavior: reduce ? "auto" : "smooth",
+  });
+}
 
 export function ModulePanel({
   modules,
   loading,
-  activeModuleId,
+  activeModuleId: chosenId,
   activeLessonId,
   scrollSignal,
   onSelectModule,
@@ -40,6 +58,23 @@ export function ModulePanel({
   const [scrollTop, setScrollTop] = useState(0);
   const [viewport, setViewport] = useState(480);
   const [openHeight, setOpenHeight] = useState(240);
+  /**
+   * The module just tapped. It slides open first and its lesson loads after that:
+   * starting a video at the same moment would make the slide stutter.
+   */
+  const [tapped, setTapped] = useState<number | null>(null);
+  const activeModuleId = tapped ?? chosenId;
+  useEffect(() => setTapped(null), [chosenId]);
+  useEffect(() => {
+    if (tapped == null) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => {
+      setTapped(null);
+      onSelectModule(tapped);
+    }, reduce ? 0 : SLIDE_MS);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tapped]);
   /** The current module can be folded away; the lesson on the right stays. */
   const [folded, setFolded] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -60,19 +95,16 @@ export function ModulePanel({
   useEffect(() => {
     const list = listRef.current;
     if (!list || activeModuleId == null) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (folded) return;
     const index = visible.findIndex((module) => module.id === activeModuleId);
     if (index >= 0 && visible.length > WINDOW_AT) {
       const top = tops.rows[index] || index * COLLAPSED;
       list.scrollTop = Math.max(0, top - list.clientHeight / 2);
     }
-    window.requestAnimationFrame(() => {
-      list.querySelector<HTMLElement>(`[data-module="${activeModuleId}"]`)?.scrollIntoView({
-        block: "center",
-        behavior: reduce ? "auto" : "smooth",
-      });
-    });
-  }, [activeModuleId, scrollSignal, visible.length, view]);
+    // The old module is still closing and the new one opening; its place is known after that.
+    const timer = window.setTimeout(() => reveal(list, activeModuleId), SLIDE_MS);
+    return () => window.clearTimeout(timer);
+  }, [activeModuleId, scrollSignal, visible.length, view, folded]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -211,10 +243,10 @@ export function ModulePanel({
                         current={current}
                         complete={module.complete}
                         locked={module.locked}
-                        lessons={open ? module.lessons : []}
+                        lessons={module.lessons}
                         activeLessonId={activeLessonId}
-                        onToggle={() => (current ? setFolded(!folded) : onSelectModule(module.id))}
-                        onSelectLesson={onSelectLesson}
+                        onToggle={() => (current ? setFolded(!folded) : setTapped(module.id))}
+                        onSelectLesson={(id) => tapped == null && onSelectLesson(id)}
                       />
                     </div>
                   );
