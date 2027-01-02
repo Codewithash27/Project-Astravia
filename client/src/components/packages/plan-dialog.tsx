@@ -47,7 +47,7 @@ export function PlanDialog({ plan, comboPercent, onSave, onClose }: {
       <DialogContent className={DIALOG}>
         <div className="px-6 pb-2 pt-6">
           <DialogHeader className="space-y-1 text-left">
-            <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">Edit {label}</DialogTitle>
+            <DialogTitle className="font-[Manrope,sans-serif] text-[28px] font-bold tracking-[-0.03em]">Edit {label}</DialogTitle>
             <DialogDescription className="text-sm text-ui-dim">{basic ? "The basic plan. It comes with every course." : `${hint}, in every course the student has.`}</DialogDescription>
           </DialogHeader>
         </div>

@@ -313,7 +313,7 @@ export default function StudentShop() {
               <MobileMenuButton />
               <h1 className="res-title">Shop</h1>
             </div>
-            <p className="shp-lead">Buy a course. Add features only if you want them; they work on all your courses.</p>
+            <p className="shp-lead">Features work on all your courses.</p>
           </div>
           <div className="shp-cart">
             <HeaderIconButton

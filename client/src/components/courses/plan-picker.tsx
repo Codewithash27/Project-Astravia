@@ -88,7 +88,7 @@ export function BatchPlanDialog({ open, onOpenChange, batchName, saved, saving, 
       <DialogContent className="max-h-[92dvh] max-w-lg gap-0 overflow-y-auto rounded-[28px] border border-ui-veil/[0.09] bg-ui-card p-0 font-[Manrope,system-ui,sans-serif] text-ui-ink shadow-[0_28px_80px_rgb(var(--c-shade)/0.55)]">
         <div className="px-6 pb-2 pt-6">
           <DialogHeader className="space-y-1 text-left">
-            <DialogTitle className="pr-8 font-[Fraunces,Georgia,serif] text-[24px] font-medium tracking-[-0.03em]">
+            <DialogTitle className="pr-8 font-[Manrope,sans-serif] text-[24px] font-bold tracking-[-0.03em]">
               Batch plan
             </DialogTitle>
             <DialogDescription className="text-sm text-ui-dim">

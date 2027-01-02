@@ -1010,7 +1010,7 @@ export default function ExamEditor({
                               </p>
                             )}
                             {pdfPool.length > 0 && (
-                              <p className="mt-2 text-[12px] font-bold uppercase tracking-[0.14em] text-ui-green">
+                              <p className="mt-2 text-[12px] font-bold text-ui-green">
                                 {pdfPool.length} questions found
                               </p>
                             )}
@@ -1184,7 +1184,7 @@ export default function ExamEditor({
                       <div className="mb-2 flex items-center justify-between">
                         <p className="k">Diagram</p>
                         {question.imageUrl ? (
-                          <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-ui-green">Attached</span>
+                          <span className="text-[12px] font-bold text-ui-green">Attached</span>
                         ) : null}
                       </div>
 

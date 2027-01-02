@@ -376,7 +376,7 @@ function usePay(slugs: string[], demoPayments: boolean | undefined, onPaid?: () 
         name: BRAND,
         description: order.packageName,
         prefill: order.prefill,
-        theme: { color: "#5246E0" },
+        theme: { color: "#18181b" },
         handler: async (resp: Record<string, string>) => {
           setBusy(true);
           try {

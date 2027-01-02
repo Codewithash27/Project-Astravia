@@ -356,7 +356,7 @@ export default function AdminCertificates() {
             {viewing ? (
               <div className="crt-view">
                 <DialogHeader className="space-y-1 text-left">
-                  <DialogTitle className="font-[Fraunces,Georgia,serif] text-[24px] font-medium tracking-[-0.03em]">
+                  <DialogTitle className="font-[Manrope,sans-serif] text-[24px] font-bold tracking-[-0.03em]">
                     {viewing.studentName}
                   </DialogTitle>
                   <DialogDescription className="text-sm text-ui-dim">
@@ -396,7 +396,7 @@ export default function AdminCertificates() {
                 <Award className="h-6 w-6" aria-hidden />
               </div>
               <DialogHeader className="space-y-2 text-center">
-                <DialogTitle className="text-center font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
+                <DialogTitle className="text-center font-[Manrope,sans-serif] text-[28px] font-bold tracking-[-0.03em]">
                   Issue a certificate
                 </DialogTitle>
                 <DialogDescription className="text-center text-sm text-ui-dim">
@@ -473,7 +473,7 @@ export default function AdminCertificates() {
                 <Ban className="h-6 w-6" aria-hidden />
               </div>
               <DialogHeader className="space-y-2 text-center">
-                <DialogTitle className="text-center font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
+                <DialogTitle className="text-center font-[Manrope,sans-serif] text-[28px] font-bold tracking-[-0.03em]">
                   Revoke certificate
                 </DialogTitle>
                 <DialogDescription className="break-words text-center text-sm text-ui-dim">

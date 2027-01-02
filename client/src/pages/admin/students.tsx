@@ -738,7 +738,7 @@ export default function AdminStudents() {
               <Trash2 className="h-6 w-6" aria-hidden />
             </div>
             <DialogHeader className="space-y-2 text-center">
-              <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
+              <DialogTitle className="font-[Manrope,sans-serif] text-[28px] font-bold tracking-[-0.03em]">
                 Delete student
               </DialogTitle>
               <DialogDescription className="text-sm text-ui-dim">

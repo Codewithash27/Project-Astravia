@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useCopilot } from "@/hooks/use-copilot";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { CopilotBot } from "./copilot-bot";
 import { CopilotRobot } from "./copilot-robot-view";
 import { CopilotThread } from "./copilot-thread";
 import { QuestionsLeft } from "./questions-left";
@@ -142,9 +143,10 @@ function Bubble({ location }: { location: string }) {
         // The robot floats over the page, so the wheel would stop here; pass it on.
         onWheel={(e) => document.querySelector("main")?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 16 : 1) })}
         aria-expanded={open}
+        tabIndex={open ? -1 : undefined}
         aria-label={open ? `Close ${ASSISTANT}` : `Ask ${ASSISTANT}`}
       >
-        <CopilotRobot form="bust" size={isMobile ? 76 : 96} mood={busy ? "thinking" : open ? "open" : "idle"} />
+        <CopilotRobot form="head" mood={busy ? "thinking" : "idle"} />
       </button>
       {!open ? (
         <span className={cn("cpb-label", label && "on")} role={waiting ? "status" : undefined}>
@@ -155,6 +157,7 @@ function Bubble({ location }: { location: string }) {
       {open || leaving ? (
         <div ref={panel} className={cn("cpb-panel", !open && "leaving")} aria-hidden={!open} role="dialog" aria-label={ASSISTANT} tabIndex={-1}>
           <header className="cpb-head">
+            <CopilotBot size={48} thinking={busy} />
             <div>
               <strong>{ASSISTANT}</strong>
               {courses.length ? (

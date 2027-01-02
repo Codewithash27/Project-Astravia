@@ -1,5 +1,5 @@
 import { BRAND } from "@shared/brand";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type PointerEvent, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import {
   ChevronDown,
@@ -29,6 +29,15 @@ import { getProfilePhotoSrc } from "@/lib/profile-photo";
 type MainLayoutProps = {
   children: ReactNode;
 };
+
+/** Cards carry a soft light that follows the mouse; the stylesheet draws it at --x and --y. */
+function moveCardLight(e: PointerEvent) {
+  const card = (e.target as Element).closest<HTMLElement>(".hm-card, .dsh-card, .dsh-kpi, .cov-card, .desk, .rpt-mini, .shp-course");
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  card.style.setProperty("--x", `${e.clientX - box.left}px`);
+  card.style.setProperty("--y", `${e.clientY - box.top}px`);
+}
 
 export default function MainLayout({ children }: MainLayoutProps) {
   const { user, logoutMutation } = useAuth();
@@ -67,9 +76,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
   const studentRoster =
     location === "/admin/students" || location.startsWith("/admin/students/");
   const coursePlayer = /^\/student\/my-courses\/\d+/.test(location);
-  const dashHome = syncedDash || location === "/student/dashboard" || location === "/student/my-courses" || location === "/student/profile" || studentRoster || location === "/admin/courses" || location === "/admin/batches" || location === "/admin/exams" || location === "/admin/grading" || location === "/admin/profile" || location === "/admin/packages" || location === "/admin/announcements";
+  const dashHome = syncedDash || location === "/student/dashboard" || location === "/student/my-courses" || location === "/student/upcoming-exams" || location === "/student/results" || location === "/student/profile" || studentRoster || location === "/admin/courses" || location === "/admin/batches" || location === "/admin/exams" || location === "/admin/grading" || location === "/admin/profile" || location === "/admin/packages" || location === "/admin/announcements";
   const studentResults = studentRoster ||
-    location === "/student/results" || location === "/student/upcoming-exams" ||
     location.startsWith("/admin/batches/") || location === "/admin/reports" ||
     /^\/admin\/courses\/\d+\/progress$/.test(location) ||
     location === "/student/ai-assistant" || location === "/admin/course-materials" ||
@@ -84,7 +92,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
     "U";
 
   return (
-    <div className={cn("app-shell flex h-screen overflow-hidden bg-background", darkShell && "dash-app", flushDark && "course-shell", user && user.role !== "student" && "admin")}>
+    <div className={cn("app-shell flex h-screen overflow-hidden bg-background", darkShell && "dash-app", flushDark && "course-shell", user && user.role !== "student" && "admin")} onPointerMove={moveCardLight}>
       {user?.mustChangePassword ? <ForcePasswordChange /> : null}
       <Sidebar
         mobileOpen={isMobile && mobileOpen}

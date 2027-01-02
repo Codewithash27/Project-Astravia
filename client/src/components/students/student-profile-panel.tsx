@@ -49,7 +49,7 @@ function InfoCard({
       <div className="mb-3 flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-ui-violet/15 text-ui-violet">
         <Icon className="h-5 w-5" aria-hidden />
       </div>
-      <p className="text-[12px] font-extrabold uppercase tracking-[0.12em] text-ui-dim">{label}</p>
+      <p className="text-[12px] font-extrabold text-ui-dim">{label}</p>
       <p className="mt-1 break-words text-sm font-bold text-ui-ink">{value}</p>
     </div>
   );
@@ -68,7 +68,7 @@ export function StudentProfilePanel({
   if (emptyList) {
     return (
       <div className="flex min-h-[480px] items-center justify-center rounded-[34px] border border-ui-veil/[0.07] bg-ui-card p-8">
-        <p className="font-[Fraunces,Georgia,serif] text-4xl text-ui-ink">No students found</p>
+        <p className="font-[Manrope,sans-serif] font-bold text-4xl text-ui-ink">No students found</p>
       </div>
     );
   }
@@ -99,7 +99,7 @@ export function StudentProfilePanel({
             "repeating-radial-gradient(circle at 50% 50%, rgb(var(--c-violet) / 0.35) 0 1px, transparent 1px 14px)",
         }}
       >
-        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-ui-page/90 px-3 py-1.5 text-[12px] font-extrabold uppercase tracking-wide text-ui-ink">
+        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-ui-page/90 px-3 py-1.5 text-[12px] font-extrabold text-ui-ink">
           <span className="h-2 w-2 rounded-full" style={{ background: status.dot }} aria-hidden />
           {status.label}
         </span>
@@ -147,7 +147,7 @@ export function StudentProfilePanel({
         </div>
 
         <div className="min-w-0 border-b border-ui-veil/[0.06] pb-6">
-          <h2 className="break-words font-[Fraunces,Georgia,serif] text-[clamp(28px,4vw,40px)] font-medium leading-[1.1] tracking-[-0.03em] text-ui-ink">
+          <h2 className="break-words font-[Manrope,sans-serif] text-[clamp(28px,4vw,40px)] font-bold leading-[1.1] tracking-[-0.03em] text-ui-ink">
             {student.firstName}{" "}
             {student.lastName}
           </h2>
@@ -162,7 +162,7 @@ export function StudentProfilePanel({
         </div>
 
         <div className="mt-8 min-w-0">
-          <h3 className="font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.02em] text-ui-ink">
+          <h3 className="font-[Manrope,sans-serif] text-[28px] font-bold tracking-[-0.02em] text-ui-ink">
             Enrolled courses
           </h3>
           <p className="mt-1 text-sm font-semibold text-ui-dim">
@@ -222,7 +222,7 @@ export function StudentProfilePanel({
                       </div>
                     </div>
                     {viaBatch ? (
-                      <span className="shrink-0 rounded-full bg-ui-amber/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-ui-amber">
+                      <span className="shrink-0 rounded-full bg-ui-amber/15 px-2 py-1 text-[12px] font-extrabold text-ui-amber">
                         Via batch
                       </span>
                     ) : null}

@@ -78,7 +78,7 @@ export default function DataTable({
       )}
     >
       <div className="flex items-center justify-between gap-3 px-5 py-3">
-        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <p className="text-xs font-bold text-muted-foreground">
           {title}
         </p>
         <p className="text-xs font-medium text-muted-foreground">
@@ -101,8 +101,8 @@ export default function DataTable({
                       key={col.key}
                       className={cn(
                         glass
-                          ? "h-11 border-0 bg-ui-veil/[0.04] px-4 text-[12px] font-semibold uppercase tracking-wider text-ui-dim first:pl-5 last:pr-5"
-                          : "h-11 border-0 bg-primary px-4 text-[12px] font-bold uppercase tracking-wider text-primary-foreground first:pl-5 last:pr-5",
+                          ? "h-11 border-0 bg-ui-veil/[0.04] px-4 text-[12px] font-semibold text-ui-dim first:pl-5 last:pr-5"
+                          : "h-11 border-0 bg-primary px-4 text-[12px] font-bold text-primary-foreground first:pl-5 last:pr-5",
                         col.align === "right" && "text-right",
                         col.align === "center" && "text-center",
                         col.className

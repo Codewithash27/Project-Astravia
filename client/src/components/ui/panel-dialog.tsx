@@ -29,7 +29,7 @@ export function PanelDialog({ open, onClose, title, description, action, onActio
           }}
         >
           <DialogHeader className="space-y-1 px-6 pb-2 pt-6 text-left">
-            <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">{title}</DialogTitle>
+            <DialogTitle className="font-[Manrope,sans-serif] text-[28px] font-bold tracking-[-0.03em]">{title}</DialogTitle>
             <DialogDescription className="text-sm text-ui-dim">{description}</DialogDescription>
           </DialogHeader>
           {children || error ? (

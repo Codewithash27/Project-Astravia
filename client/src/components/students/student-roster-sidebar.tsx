@@ -134,7 +134,7 @@ export function StudentRosterSidebar({
                     <span className="block truncate text-[12px] font-semibold text-ui-dim">{sub}</span>
                   ) : null}
                 </span>
-                <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-wide text-ui-dim">
+                <span className="flex shrink-0 items-center gap-1.5 text-[12px] font-extrabold text-ui-dim">
                   <span className="h-2 w-2 rounded-full" style={{ background: meta.dot }} aria-hidden />
                   {meta.label}
                 </span>

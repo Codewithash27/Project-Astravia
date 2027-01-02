@@ -83,11 +83,11 @@ async function insertCertificate(values: Omit<typeof certificates.$inferInsert, 
 // ---------------------------------------------------------------- PDF
 
 const C = {
-  bg: rgb(0.027, 0.027, 0.086),
-  main: rgb(0.588, 0.62, 1),
-  violet: rgb(0.416, 0.361, 1),
+  bg: rgb(0.035, 0.035, 0.04),
+  main: rgb(0.87, 0.88, 0.906),
+  violet: rgb(0.824, 0.165, 0.22),
   text: rgb(0.949, 0.961, 0.965),
-  muted: rgb(0.63, 0.663, 0.694),
+  muted: rgb(0.65, 0.655, 0.69),
 };
 
 /** The standard PDF fonts only cover Latin-1: swap anything else so drawing never throws. */
@@ -198,7 +198,7 @@ async function buildPdf(cert: Certificate, institute: string, url: string) {
     margin: 1,
     width: 240,
     errorCorrectionLevel: "M",
-    color: { dark: "#070716", light: "#969eff" },
+    color: { dark: "#111114", light: "#dee0e7" },
   });
   const qrImage = await pdf.embedPng(qr);
   const qs = 76;

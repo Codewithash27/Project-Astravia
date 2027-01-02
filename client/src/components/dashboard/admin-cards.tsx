@@ -29,7 +29,7 @@ const monthName = (d: Date) => d.toLocaleDateString("en-IN", { month: "long" });
 // ---------------------------------------------------------------- Lists that scroll inside their card
 
 /** Whether there is more to see before and after what is on screen, in either direction. */
-function useEnds<T extends HTMLElement>(watch: unknown) {
+export function useEnds<T extends HTMLElement>(watch: unknown) {
   const ref = useRef<T>(null);
   const [ends, setEnds] = useState({ before: false, after: false });
   const check = useCallback(() => {
@@ -58,7 +58,7 @@ function ScrollList({ label, watch, children }: { label: string; watch: unknown;
   );
 }
 
-function Arrows({ back, on, onMove, labels }: { back: boolean; on: boolean; onMove: (step: 1 | -1) => void; labels: [string, string] }) {
+export function Arrows({ back, on, onMove, labels }: { back: boolean; on: boolean; onMove: (step: 1 | -1) => void; labels: [string, string] }) {
   return (
     <div className="ha-arrows">
       <button type="button" aria-label={labels[0]} disabled={!back} onClick={() => onMove(-1)}><ChevronLeft aria-hidden /></button>

@@ -162,7 +162,7 @@ export function AssignStudentsDialog({
             <UserPlus className="h-6 w-6" aria-hidden />
           </div>
           <div className="min-w-0 flex-1 pt-0.5">
-            <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium leading-none tracking-[-0.03em] text-ui-ink">
+            <DialogTitle className="font-[Manrope,sans-serif] text-[28px] font-bold leading-none tracking-[-0.03em] text-ui-ink">
               Assign to students
             </DialogTitle>
             <DialogDescription className="mt-2 text-sm leading-5 text-ui-dim">
@@ -182,11 +182,11 @@ export function AssignStudentsDialog({
         <div className="border-t border-ui-veil/[0.09] bg-ui-page px-6 py-4">
           <div className="flex items-end justify-between gap-3">
             <p className="text-ui-ink">
-              <span className="font-[Fraunces,Georgia,serif] text-4xl font-medium leading-none">{selectedIds.length}</span>
+              <span className="font-[Manrope,sans-serif] text-4xl font-bold leading-none">{selectedIds.length}</span>
               <span className="ml-2 text-sm text-ui-dim">of {students.length} selected</span>
             </p>
             {lockedIds.length > 0 ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ui-amber/15 px-3 py-1 text-[12px] font-extrabold uppercase tracking-wide text-ui-amber">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ui-amber/15 px-3 py-1 text-[12px] font-extrabold text-ui-amber">
                 <Lock className="h-3 w-3" aria-hidden />
                 {lockedIds.length} locked
               </span>
@@ -260,7 +260,7 @@ export function AssignStudentsDialog({
             ))
           ) : filtered.length === 0 ? (
             <div className="px-4 py-10 text-center">
-              <p className="font-[Fraunces,Georgia,serif] text-2xl text-ui-ink">No students match</p>
+              <p className="font-[Manrope,sans-serif] font-bold text-2xl text-ui-ink">No students match</p>
               <p className="mt-1 text-sm text-ui-dim">Try another name or switch the filter.</p>
             </div>
           ) : (
@@ -293,12 +293,12 @@ export function AssignStudentsDialog({
                     {detail ? <span className="block truncate text-xs text-ui-dim">{detail}</span> : null}
                   </span>
                   {isLocked ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ui-amber/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-ui-amber">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ui-amber/15 px-2 py-1 text-[12px] font-extrabold text-ui-amber">
                       <Lock className="h-3 w-3" aria-hidden />
                       {lockLabel(lockedSources?.[id])}
                     </span>
                   ) : enrolled ? (
-                    <span className="shrink-0 rounded-full bg-ui-cyan/15 px-2 py-1 text-[12px] font-extrabold uppercase tracking-wide text-ui-cyan">
+                    <span className="shrink-0 rounded-full bg-ui-cyan/15 px-2 py-1 text-[12px] font-extrabold text-ui-cyan">
                       Enrolled
                     </span>
                   ) : null}

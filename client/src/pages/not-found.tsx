@@ -14,7 +14,7 @@ export default function NotFound() {
     : isStudent
       ? [
           { href: "/student/my-courses", label: "My courses" },
-          { href: "/student/upcoming-exams", label: "Upcoming exams" },
+          { href: "/student/upcoming-exams", label: "My exams" },
           { href: "/student/ai-assistant", label: "AI assistant" },
         ]
       : [

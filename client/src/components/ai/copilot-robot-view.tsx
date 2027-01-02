@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import bustUrl from "@/assets/copilot/astra.webp";
+import headUrl from "@/assets/copilot/corner.webp";
 import { cn } from "@/lib/utils";
-import { CopilotBot } from "./copilot-bot";
 import type { RobotForm, RobotMood, startRobot } from "./copilot-robot";
 
-/** The 3D robot. three.js loads only when this is on screen; without WebGL the flat drawing stands in. */
-export function CopilotRobot({ form, size, mood = "idle", className }: { form: RobotForm; size: number; mood?: RobotMood; className?: string }) {
+/** Astra in 3D, filling its box. three.js loads only when this is on screen; without WebGL a still picture stands in. */
+export function CopilotRobot({ form, mood = "idle", className }: { form: RobotForm; mood?: RobotMood; className?: string }) {
   const host = useRef<HTMLSpanElement>(null);
-  const robot = useRef<ReturnType<typeof startRobot> | null>(null);
+  const robot = useRef<Awaited<ReturnType<typeof startRobot>> | null>(null);
   const latest = useRef(mood);
   latest.current = mood;
   const [state, setState] = useState<"loading" | "ready" | "flat">("loading");
@@ -14,10 +15,12 @@ export function CopilotRobot({ form, size, mood = "idle", className }: { form: R
   useEffect(() => {
     let gone = false;
     import("./copilot-robot")
-      .then(({ startRobot }) => {
+      .then(async ({ startRobot }) => {
         if (gone || !host.current) return;
         const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        robot.current = startRobot(host.current, size, calm, form);
+        const started = await startRobot(host.current, calm, form);
+        if (gone) return started.stop();
+        robot.current = started;
         robot.current.setMood(latest.current);
         setState("ready");
       })
@@ -29,14 +32,14 @@ export function CopilotRobot({ form, size, mood = "idle", className }: { form: R
       robot.current?.stop();
       robot.current = null;
     };
-  }, [form, size]);
+  }, [form]);
 
   useEffect(() => robot.current?.setMood(mood), [mood]);
 
   return (
-    <span className={cn("cpr", state === "ready" && "ready", className)} style={{ width: size, height: form === "full" ? Math.round(size * 1.55) : size }} aria-hidden>
+    <span className={cn("cpr", state === "ready" && "ready", className)} aria-hidden>
       <span ref={host} className="cpr-3d" />
-      {state === "flat" ? <CopilotBot size={size} thinking={mood === "thinking"} className="bare" /> : null}
+      {state === "flat" ? <img src={form === "head" ? headUrl : bustUrl} alt="" draggable={false} /> : null}
     </span>
   );
 }

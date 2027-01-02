@@ -239,7 +239,7 @@ export default function EnrollStudentsDialog({
                       {glass ? (
                         <span className="res-chip lime shrink-0">In batch</span>
                       ) : (
-                        <Badge className="shrink-0 rounded-full border border-ui-green/30 bg-ui-green/15 px-2 py-0.5 text-[12px] font-bold uppercase tracking-wide text-ui-green">
+                        <Badge className="shrink-0 rounded-full border border-ui-green/30 bg-ui-green/15 px-2 py-0.5 text-[12px] font-bold text-ui-green">
                           In batch
                         </Badge>
                       )}

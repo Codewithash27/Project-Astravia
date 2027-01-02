@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Bell, Check, Play } from "lucide-react";
-import robot from "@/assets/copilot/robot.webp";
+import { CopilotRobot } from "@/components/ai/copilot-robot-view";
 import fullStack from "@/assets/courses/full-stack.webp";
 import dataAnalyst from "@/assets/courses/data-analyst.webp";
 import genAi from "@/assets/courses/gen-ai.webp";
@@ -281,7 +281,7 @@ export function AstraCard({ tip }: { tip: { text: string; action: string; href: 
   };
   return (
     <Card className="hm-astra" label={ASSISTANT}>
-      <img src={robot} alt="" />
+      <CopilotRobot form="bust" mood={text ? "open" : "idle"} />
       <div>
         <small>{tip ? `${ASSISTANT}’s tip for today` : ASSISTANT}</small>
         <h2>{tip ? tip.text : "Stuck on something? Just ask."}</h2>

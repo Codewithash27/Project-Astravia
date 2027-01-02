@@ -14,6 +14,8 @@ export function useStudentFeatures() {
   });
   return {
     lacks: (courseId: number, feature: CourseFeature) => !!data?.[courseId] && !data[courseId].includes(feature),
+    /** Is it open in at least one course? No until the answer has loaded, so a menu never shows a page and then takes it away. */
+    hasAny: (feature: CourseFeature) => Object.values(data ?? {}).some((open) => open.includes(feature)),
     /** Does any course open something that isn't in this list? A batch can give one course more than the rest. */
     hasExtra: (list: readonly CourseFeature[]) => Object.values(data ?? {}).some((open) => open.some((f) => !list.includes(f))),
     /** Plan name to show for a course, or null until it's known. */

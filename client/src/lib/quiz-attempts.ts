@@ -31,13 +31,13 @@ export type QuizScoreGroup = {
 
 /** The signed-in student's quiz tries. Quizzes open in their own tab, so this one refreshes on focus. */
 export function useQuizScores() {
-  const { data, isLoading, isError } = useQuery<QuizScoreRecord[]>({
+  const { data, isLoading, isError, refetch } = useQuery<QuizScoreRecord[]>({
     queryKey: [QUIZ_SCORES_KEY],
     refetchOnWindowFocus: "always",
   });
   const scores = useMemo(() => data ?? [], [data]);
   const groups = useMemo(() => groupByQuiz(scores), [scores]);
-  return { scores, groups, isLoading, isError };
+  return { data, scores, groups, isLoading, isError, refetch };
 }
 
 /** Most recently taken quiz first. */

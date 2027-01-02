@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { BookOpen, ClipboardList, Lock, Play, Plus, Search } from "lucide-react";
+import { BookOpen, ClipboardList, Lock, Play, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import DashboardLayout from "@/components/layout/dashboard-layout";
@@ -51,13 +51,32 @@ const LessonIcon = ({ lesson }: { lesson: Lesson }) => {
   return kind === "video" ? <Play /> : kind === "quiz" ? <ClipboardList /> : <BookOpen />;
 };
 
+type Left = ReturnType<typeof leftIn>;
+const lessonPath = (courseId: number, x: Left[number]) => `/student/my-courses/${courseId}?module=${x.module.id}&lesson=${x.lesson.id}`;
+
+/** The next lessons of the chosen course. With room to spare each one also says which module it is in. */
+function UpNext({ courseId, left, count, wide }: { courseId: number; left: Left; count: number; wide?: boolean }) {
+  return (
+    <ul className={cn("mc-next", wide && "wide")}>
+      {left.slice(0, count).map((x) => (
+        <li key={x.lesson.id}>
+          <Link href={lessonPath(courseId, x)} title={x.lesson.title}>
+            <i aria-hidden><LessonIcon lesson={x.lesson} /></i>
+            <span>{x.lesson.title}</span>
+            {wide ? <small className="in">{x.module.title}</small> : null}
+            {x.lesson.duration ? <small>{x.lesson.duration} min</small> : null}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Everything about the chosen course, the way the admin sees it, with what to do next in place of the students. */
-function Side({ row, modules, failed, certificate }: { row: Row; modules?: Module[]; failed: boolean; certificate: boolean }) {
+function Side({ row, modules, left, failed, certificate, next }: { row: Row; modules?: Module[]; left: Left; failed: boolean; certificate: boolean; next: boolean }) {
   const { course, pct } = row;
   const home = `/student/my-courses/${course.id}`;
   const finished = pct >= 100;
-  const left = !finished && modules ? leftIn(modules) : [];
-  const to = (x: { module: Module; lesson: Lesson }) => `${home}?module=${x.module.id}&lesson=${x.lesson.id}`;
   const about = plain(course.description ?? "");
   return (
     <>
@@ -65,7 +84,7 @@ function Side({ row, modules, failed, certificate }: { row: Row; modules?: Modul
         <h2>{course.title}</h2>
         {about ? <p className="co-about">{about}</p> : null}
         <div className="co-act">
-          <Link href={left[0] ? to(left[0]) : home} className="tp-open">{left[0] ? (pct > 0 ? "Continue" : "Start") : "Open course"}</Link>
+          <Link href={left[0] ? lessonPath(course.id, left[0]) : home} className="tp-open">{left[0] ? (pct > 0 ? "Continue" : "Start") : "Open course"}</Link>
           {finished && certificate ? <Link href="/student/certificates" className="tp-open">Certificate</Link> : null}
         </div>
       </div>
@@ -86,20 +105,10 @@ function Side({ row, modules, failed, certificate }: { row: Row; modules?: Modul
         ) : (
           <p role={failed ? "alert" : undefined}>{modules ? "No modules yet" : failed ? "The modules did not load. You can still open the course." : "Loading"}</p>
         )}
-        {left.length ? (
+        {next && left.length ? (
           <>
             <header><h2>Up next</h2></header>
-            <ul className="mc-next">
-              {left.slice(0, 3).map((x) => (
-                <li key={x.lesson.id}>
-                  <Link href={to(x)} title={x.lesson.title}>
-                    <i aria-hidden><LessonIcon lesson={x.lesson} /></i>
-                    <span>{x.lesson.title}</span>
-                    {x.lesson.duration ? <small>{x.lesson.duration} min</small> : null}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <UpNext courseId={course.id} left={left} count={3} />
           </>
         ) : null}
       </Card>
@@ -139,6 +148,7 @@ export default function StudentMyCourses() {
   const row = rows.find((r) => r.course.id === picked) ?? rows[0];
   const progress = useQuery<Progress>({ queryKey: [`/api/course-progress/${row?.course.id}`], enabled: !!row });
   const modules = progress.data?.modules;
+  const left = row && row.pct < 100 && modules ? leftIn(modules) : [];
 
   const ended = access.filter((a) => a.expired);
   const total = rows.length + ended.length;
@@ -149,6 +159,8 @@ export default function StudentMyCourses() {
   const inTab = (r: Row, t: typeof tab) => t === "all" || (t === "done") === (r.pct === 100);
   const q = many ? find.trim().toLowerCase() : "";
   const shown = many ? rows.filter((r) => inTab(r, tab) && r.course.title.toLowerCase().includes(q)) : rows;
+  // One or two courses leave room for large covers, and for the next lessons under them.
+  const few = total > 0 && total <= 2;
   const others = !q && (!many || tab === "all");
 
   const pick = (id: number) => {
@@ -171,7 +183,7 @@ export default function StudentMyCourses() {
       </div>
     );
   } else if (!total) {
-    body = <div className="hm-card co-none"><p>You have no course yet. Your teacher can add you to one.</p></div>;
+    body = <div className="hm-card co-none"><p>You have no course yet. Your teacher can add you to one.</p>{canBuy ? <Link href="/student/shop" className="hm-btn">Open the shop</Link> : null}</div>;
   } else if (!shown.length && !others) {
     body = <div className="hm-card co-none"><p>{q ? "No course matches this search." : "No courses here."}</p></div>;
   } else {
@@ -216,13 +228,20 @@ export default function StudentMyCourses() {
                   <label className="tp-find"><Search aria-hidden /><input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search" aria-label="Search your courses" /></label>
                 </>
               ) : null}
-              {canBuy ? <Link href="/student/shop" className="ha-add" aria-label="Add a course" title="Add a course"><Plus strokeWidth={2.4} aria-hidden /></Link> : null}
             </header>
-            <div className="co-list">{body}</div>
+            <div className={cn("co-list", few && "few")}>
+              {body}
+              {few && row && left.length ? (
+                <section className="mc-up" aria-label={`Up next in ${row.course.title}`}>
+                  <h2>Up next in {row.course.title}</h2>
+                  <UpNext courseId={row.course.id} left={left} count={4} wide />
+                </section>
+              ) : null}
+            </div>
           </Card>
           {row ? (
             <aside ref={side} className="co-side" key={row.course.id} aria-label={row.course.title}>
-              <Side row={row} modules={modules} failed={progress.isError} certificate={!lacks(row.course.id, "certificate")} />
+              <Side row={row} modules={modules} left={left} next={!few} failed={progress.isError} certificate={!lacks(row.course.id, "certificate")} />
             </aside>
           ) : null}
         </div>

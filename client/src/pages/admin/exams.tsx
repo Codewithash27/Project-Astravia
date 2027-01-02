@@ -238,7 +238,7 @@ export default function AdminExams() {
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-ui-rose/15">
               <Trash2 className="h-6 w-6 text-ui-rose" />
             </div>
-            <DialogTitle className="text-center font-[Fraunces,Georgia,serif] text-xl font-medium">
+            <DialogTitle className="text-center font-[Manrope,sans-serif] text-xl font-bold">
               Delete Exam
             </DialogTitle>
             <DialogDescription className="text-center text-ui-dim">

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useShop } from "@/hooks/use-shop";
+import { useStudentFeatures } from "@/hooks/use-student-features";
 import { Link, useLocation } from "wouter";
 import { BrandWordmark, BrandGlyph } from "@/components/brand/BrandMark";
 import { ChevronRight, ChevronsUpDown, KeyRound, LogOut, UserRound, X } from "lucide-react";
@@ -262,6 +263,17 @@ export default function Sidebar({
   const shop = useShop().data;
   const hasShop = !!shop && (shop.courses.length > 0 || shop.plans.some((p) => p.offer));
 
+  // A student's menu only has what their plan opens. A certificate they already earned stays within reach.
+  const { hasAny } = useStudentFeatures();
+  const hasStudyPlan = hasAny("studyplan");
+  const hasPractice = hasAny("practice");
+  const hasExams = hasAny("exams");
+  const { data: earned } = useQuery<{ certificates: unknown[] }>({
+    queryKey: ["/api/certificates/mine"],
+    enabled: user?.role === "student" && !hasAny("certificate"),
+  });
+  const hasCertificates = hasAny("certificate") || !!earned?.certificates.length;
+
   const menuItems: NavItemData[] = useMemo(() => {
     if (isAdmin) {
       return [
@@ -333,11 +345,11 @@ export default function Sidebar({
         icon: <NavIcon name="learn" />,
         children: [
           { id: "my-courses", label: "My Courses", href: "/student/my-courses" },
-          { id: "study-plan", label: "Study plan", href: "/student/study-plan" },
-          { id: "practice", label: "Practice test", href: "/student/practice" },
-          { id: "upcoming", label: "Upcoming Exams", href: "/student/upcoming-exams" },
-          { id: "results", label: "Results & Progress", href: "/student/results" },
-          { id: "certificates", label: "Certificates", href: "/student/certificates" },
+          ...(hasStudyPlan ? [{ id: "study-plan", label: "Study plan", href: "/student/study-plan" }] : []),
+          ...(hasPractice ? [{ id: "practice", label: "Practice test", href: "/student/practice" }] : []),
+          ...(hasExams ? [{ id: "upcoming", label: "My Exams", href: "/student/upcoming-exams" }] : []),
+          { id: "results", label: "Results", href: "/student/results" },
+          ...(hasCertificates ? [{ id: "certificates", label: "Certificates", href: "/student/certificates" }] : []),
         ],
       },
       {
@@ -369,7 +381,7 @@ export default function Sidebar({
         icon: <NavIcon name="robot" />,
       },
     ];
-  }, [isAdmin, hasShop]);
+  }, [isAdmin, hasShop, hasStudyPlan, hasPractice, hasExams, hasCertificates]);
 
   const [expandedSections, setExpandedSections] = useState(() => openSections(menuItems, location));
   useEffect(() => {

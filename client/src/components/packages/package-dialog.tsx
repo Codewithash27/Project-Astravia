@@ -181,7 +181,7 @@ export function PackageDialog({
       <DialogContent className={DIALOG}>
         <div className="px-6 pb-2 pt-6">
           <DialogHeader className="space-y-1 text-left">
-            <DialogTitle className="font-[Fraunces,Georgia,serif] text-[28px] font-medium tracking-[-0.03em]">
+            <DialogTitle className="font-[Manrope,sans-serif] text-[28px] font-bold tracking-[-0.03em]">
               {editing ? (
                 <>
                   Edit package

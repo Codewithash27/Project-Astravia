@@ -91,7 +91,7 @@ export function CreateFormDialog({
             <DialogTitle
               className={cn(
                 "font-semibold tracking-tight",
-                glass ? "text-left font-[Fraunces,Georgia,serif] text-[24px] font-medium tracking-[-0.02em] text-ui-ink" : "text-center text-xl font-black text-ui-ink"
+                glass ? "text-left font-[Manrope,sans-serif] text-[24px] font-bold tracking-[-0.02em] text-ui-ink" : "text-center text-xl font-black text-ui-ink"
               )}
             >
               {title}
@@ -146,7 +146,7 @@ export function FormSection({
       )}
     >
       <div className="mb-4">
-        <h3 className={cn("text-[12px] font-semibold uppercase tracking-[0.14em]", glass ? "text-[12px] font-bold tracking-[0.16em] text-ui-accent" : "text-sm font-bold tracking-wide text-ui-ink")}>
+        <h3 className={cn("text-[12px] font-semibold", glass ? "text-[12px] font-bold tracking-[0.16em] text-ui-accent" : "text-sm font-bold tracking-wide text-ui-ink")}>
           {title}
         </h3>
         {description ? (
